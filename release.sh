@@ -29,9 +29,9 @@ for target in $targets; do
   stage=$(mktemp -d)
   CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath -ldflags='-s -w' -o "$stage/$exe" .
   sed "s/\"executable\": *\"[^\"]*\"/\"executable\": \"$exe\"/" manifest.json > "$stage/manifest.json"
-  cp -R locales LICENSE "$stage/"
+  cp -R locales exemplos LICENSE "$stage/"
   # Entries are named one by one: lich wants them at the archive's root.
-  tar -C "$stage" -czf "dist/${id}_${goos}_${goarch}.tar.gz" manifest.json "$exe" locales LICENSE
+  tar -C "$stage" -czf "dist/${id}_${goos}_${goarch}.tar.gz" manifest.json "$exe" locales exemplos LICENSE
   rm -rf "$stage"
 done
 (cd dist && sha256sum ./*.tar.gz | sed 's|\./||' > checksums.txt)
