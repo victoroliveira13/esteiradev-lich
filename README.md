@@ -11,12 +11,12 @@ Requisitos: lich 0.95 ou mais novo, `sh`, `curl` e `jq` (Linux ou macOS). O `gh`
 cards no fim da esteira.
 
 No lich, em Configurações › Extensões, instale a Esteira pelo catálogo, ou por **Instalar de…** com
-`https://github.com/victoroliveira13/esteiradev`.
+`https://github.com/victoroliveira13/esteiradev-lich`.
 
 Para desenvolver, com Go (a versão do `go.mod`):
 
 ```sh
-git clone https://github.com/victoroliveira13/esteiradev.git ~/dev/esteira
+git clone https://github.com/victoroliveira13/esteiradev-lich.git ~/dev/esteira
 cd ~/dev/esteira
 go build -o esteira .
 lich extension check .          # confere a pasta como uma instalação conferiria
