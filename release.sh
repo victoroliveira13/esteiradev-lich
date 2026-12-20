@@ -9,7 +9,8 @@ set -eu
 # The first "id" in the file is the manifest's own: keep it above "surfaces".
 id=$(grep -o '"id": *"[^"]*"' manifest.json | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/')
 [ -n "$id" ] || { echo "manifest.json has no id" >&2; exit 1; }
-targets="linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64"
+# No Windows: the YouTrack scripts need sh, curl and jq.
+targets="linux/amd64 linux/arm64 darwin/amd64 darwin/arm64"
 
 version=${1:?usage: release.sh vX.Y.Z}
 version=${version#v}
