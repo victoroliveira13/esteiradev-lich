@@ -115,7 +115,7 @@
   "loading": "Carregando a esteira",
   "blocked": {
     "handle": "Tratar bloqueio",
-    "request": "O card {id} foi bloqueado no {source} depois de concluído. Leia no {source} os comentários mais recentes do card: quem bloqueou explica ali o motivo. Mova a Fila para DOING, trate o que foi apontado e, ao terminar, grave {done} no {file} na raiz desta worktree e pare: a Esteira leva o card às etapas seguintes."
+    "request": "O card {id} foi bloqueado no {source} depois de concluído. Leia no {source} os comentários mais recentes do card: quem bloqueou explica ali o motivo. Trate o que foi apontado e, ao terminar, grave {done} no {file} na raiz desta worktree e pare: a Esteira leva o card às etapas seguintes."
   },
   "reviewPR": {
     "button": {
