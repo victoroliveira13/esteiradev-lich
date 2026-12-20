@@ -7,8 +7,13 @@ worktree; sem isso, o card fica marcado como aguardando você. Arrastar o card e
 
 ## Instalar
 
-Requisitos: lich 0.95 ou mais novo, Go (a versão do `go.mod`) e, para a fonte do YouTrack, `curl` e `jq`. O `gh`
-logado é opcional: mostra o PR dos cards no fim da esteira.
+Requisitos: lich 0.95 ou mais novo, `sh`, `curl` e `jq` (Linux ou macOS). O `gh` logado é opcional: mostra o PR dos
+cards no fim da esteira.
+
+No lich, em Configurações › Extensões, instale a Esteira pelo catálogo, ou por **Instalar de…** com
+`https://github.com/victoroliveira13/esteiradev`.
+
+Para desenvolver, com Go (a versão do `go.mod`):
 
 ```sh
 git clone https://github.com/victoroliveira13/esteiradev.git ~/dev/esteira
@@ -19,20 +24,20 @@ mkdir -p ~/.config/lich/extensions
 ln -s "$PWD" ~/.config/lich/extensions/esteira
 ```
 
-Reinicie o lich. A Esteira aparece como uma superfície nova (ícone de kanban); sem `config.json` ela diz onde
-criá-lo.
+Reinicie o lich. A Esteira aparece como uma superfície nova (ícone de kanban); sem configuração, o quadro abre
+**Projetos**.
 
 Para atualizar: `git pull`, `go build -o esteira .` e reinicie o lich (ou encerre o processo `esteira`, que o lich
 sobe de novo).
 
 ## Configurar
 
-Pela própria Esteira: **Nova esteira** (o `+` no cabeçalho, ou o botão do quadro vazio) pede o projeto do lich e a
-fonte das demandas, e a engrenagem edita a esteira aberta. Com o YouTrack, a tela pede URL, token, projeto e os campos
-(estado, responsável, grupo, destaque), escreve os comandos abaixo sobre os scripts de `exemplos/` e **Testar fonte**
-diz quantas demandas a busca traz. O token fica em `segredos.json` (permissão 0600), fora do `config.json`; sem ele, os
-scripts usam o `YOUTRACK_TOKEN` do ambiente do lich. Cada esteira é um projeto do lich, e com mais de uma o cabeçalho
-mostra uma aba por projeto.
+A engrenagem do cabeçalho abre **Projetos**: na primeira vez, a URL do YouTrack e um token permanente; depois, uma
+linha por projeto aberto no lich, com o projeto do YouTrack de onde vêm as demandas dele e a esteira de onde copiar as
+etapas. Os campos da fila (estado, a fazer, concluído, responsável, grupo, destaque) vêm do projeto do YouTrack, já
+escolhidos; o ícone de ajustes da linha troca o agrupamento e o destaque. O token fica em `segredos.json` (permissão
+0600), fora do `config.json`; sem ele, os scripts usam o `YOUTRACK_TOKEN` do ambiente do lich. Com mais de uma esteira,
+o cabeçalho mostra uma aba por projeto. Requer `sh`, `curl` e `jq` (Linux e macOS).
 
 A tela grava o `config.json` no diretório de dados da extensão (`~/.config/lich/extension-data/esteira/`), que também
 se edita à mão. Exemplo com o YouTrack:
@@ -43,7 +48,7 @@ se edita à mão. Exemplo com o YouTrack:
     {
       "projeto": "meu-projeto",
       "fonte": "~/dev/esteira/exemplos/youtrack.sh https://youtrack.exemplo.com 'project: ABC State: Open has: -Assignee' Sprint Type",
-      "grupos": "~/dev/esteira/exemplos/youtrack-sprints.sh https://youtrack.exemplo.com 145-36",
+      "grupos": "~/dev/esteira/exemplos/youtrack-sprints.sh https://youtrack.exemplo.com 0-1",
       "detalhe": "~/dev/esteira/exemplos/youtrack-detalhe.sh https://youtrack.exemplo.com",
       "encerrados": "~/dev/esteira/exemplos/youtrack-encerrados.sh https://youtrack.exemplo.com State Done",
       "origem": "YouTrack",

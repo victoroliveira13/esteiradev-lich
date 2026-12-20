@@ -1,7 +1,7 @@
 #!/bin/sh
 # Sprints não arquivadas de um board do YouTrack, na ordem do board: [{"nome","periodo"}].
 # Uso: youtrack-sprints.sh <url-base> <id-do-board>
-#   ex.: youtrack-sprints.sh https://youtrack.exemplo.com 145-36
+#   ex.: youtrack-sprints.sh https://youtrack.exemplo.com 0-1
 # Lê o token de YOUTRACK_TOKEN.
 set -eu
 curl -fsS -G -H "Authorization: Bearer ${YOUTRACK_TOKEN}" \
