@@ -52,8 +52,9 @@ sobe de novo).
 
 - `projeto`: nome do projeto no lich.
 - `fonte`: roda em `sh -c` e imprime `[{"id", "titulo", "grupo", "destaque", "pai"}]`. `exemplos/youtrack.sh` lê uma
-  busca do YouTrack: `grupo` é o campo dado (a sprint), `destaque` marca os bugs, que passam na frente da fila de cada
-  etapa, e `pai` é o EPIC (link Subtask do mesmo projeto), que agrupa os filhos na lateral.
+  busca do YouTrack: `grupo` é o campo dado (a sprint), `destaque` marca as issues em que o campo do 4º argumento
+  (padrão `Type`) vale o 5º (padrão `Bug`), que passam na frente da fila de cada etapa, e `pai` é o EPIC, pelo link do
+  6º argumento (padrão `Subtask`) a uma issue do mesmo projeto, que agrupa os filhos na lateral.
 - `grupos` (opcional): imprime `[{"nome", "periodo"}]`, as opções do menu de grupos da lateral na ordem dada. Sem ele,
   o menu mostra os grupos das demandas.
 - `detalhe` (opcional): mostra o card na tela da Esteira; `origem` nomeia o botão que abre a demanda na fonte.
