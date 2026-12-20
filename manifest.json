@@ -3,7 +3,7 @@
   "id": "esteira",
   "name": "Esteira",
   "description": "Board of the demands a command lists, one agent session per demand in its own worktree.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "minLichVersion": "0.95.0",
   "executable": "esteira",
   "surfaces": [
