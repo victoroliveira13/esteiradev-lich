@@ -50,7 +50,7 @@ func appComConfig(t *testing.T) *app {
 
 func TestSalvarEsteiraGuardaOTokenForaDoConfig(t *testing.T) {
 	a := appComConfig(t)
-	a.fluxo = &rascunhoFluxo{indice: -1, tipo: fonteYouTrack, token: "segredo", e: esteira{Projeto: "p"},
+	a.fluxo = &rascunhoFluxo{indice: -1, token: "segredo", e: esteira{Projeto: "p"},
 		yt: youtrack{URL: "https://yt.exemplo.com/", Projeto: "ABC", Campo: "State", AFazer: "Open", Atribuido: "Assignee"}}
 	if err := a.salvarFluxo(); err != nil {
 		t.Fatal(err)
@@ -67,22 +67,17 @@ func TestSalvarEsteiraGuardaOTokenForaDoConfig(t *testing.T) {
 	}
 }
 
-func TestEditarEsteiraMantemEtapasECards(t *testing.T) {
+func TestEditarEsteiraMantemEtapas(t *testing.T) {
 	a := appComConfig(t)
-	a.cfg.Esteiras = []esteira{{Projeto: "velho", Fonte: "x", Etapas: []etapa{{Papel: "Dev"}}}}
-	a.cartoes = []*cartao{{Projeto: "velho", ID: "A"}}
-	a.fluxo = &rascunhoFluxo{indice: 0, tipo: fonteComandos, e: esteira{Projeto: "novo", Fonte: "y"}}
+	yt := youtrack{URL: "https://yt", Projeto: "ABC", Campo: "State", AFazer: "Open", Atribuido: "Assignee"}
+	a.cfg.Esteiras = []esteira{{Projeto: "p", YouTrack: &yt, Etapas: []etapa{{Papel: "Dev"}}}}
+	yt.Grupo = "Sprint"
+	a.fluxo = &rascunhoFluxo{indice: 0, e: esteira{Projeto: "p"}, yt: yt}
 	if err := a.salvarFluxo(); err != nil {
 		t.Fatal(err)
 	}
-	if e := a.cfg.Esteiras[0]; e.Projeto != "novo" || len(e.Etapas) != 1 || e.Fonte != "y" {
+	if e := a.cfg.Esteiras[0]; len(e.Etapas) != 1 || !strings.Contains(e.Fonte, "'Sprint'") {
 		t.Fatalf("esteira: %+v", e)
-	}
-	if a.cartoes[0].Projeto != "novo" {
-		t.Fatal("o card ficou no projeto antigo")
-	}
-	if err := a.excluirFluxo(); err == nil {
-		t.Fatal("excluiu esteira com card")
 	}
 }
 
@@ -117,7 +112,7 @@ func TestClienteYouTrackLeProjetosCamposEBoards(t *testing.T) {
 		case "/api/users/me":
 			w.Write([]byte(`{"login":"ana","fullName":"Ana Lima"}`))
 		case "/api/admin/projects":
-			w.Write([]byte(`[{"id":"0-1","name":"Logística","shortName":"LOG"},{"id":"0-2","name":"Velho","shortName":"OLD","archived":true}]`))
+			w.Write([]byte(`[{"id":"0-1","name":"Quadro","shortName":"LOG"},{"id":"0-2","name":"Velho","shortName":"OLD","archived":true}]`))
 		case "/api/admin/projects/0-1/customFields":
 			w.Write([]byte(`[{"field":{"name":"Fila","fieldType":{"id":"state[1]"}},"bundle":{"values":[{"name":"TO DO"},{"name":"DONE","isResolved":true},{"name":"X","archived":true}]}},
 				{"field":{"name":"Atribuído","fieldType":{"id":"user[1]"}},"bundle":{}}]`))
@@ -129,7 +124,7 @@ func TestClienteYouTrackLeProjetosCamposEBoards(t *testing.T) {
 			}
 			w.Write([]byte(`[{"customFields":[{"projectCustomField":{"field":{"name":"State","fieldType":{"id":"state[1]"}},"bundle":{"values":[{"name":"Open"}]}}}]}]`))
 		case "/api/agiles":
-			w.Write([]byte(`[{"id":"145-36","name":"Logística"}]`))
+			w.Write([]byte(`[{"id":"1-2","name":"Quadro"}]`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -154,7 +149,7 @@ func TestClienteYouTrackLeProjetosCamposEBoards(t *testing.T) {
 	if cs, err := c.campos(ctx, "0-2", "OLD"); err != nil || len(cs) != 1 || cs[0].Nome != "State" || cs[0].Valores[0] != "Open" {
 		t.Fatalf("campos pela issue: %+v %v", cs, err)
 	}
-	if bs, err := c.boards(ctx); err != nil || len(bs) != 1 || bs[0].ID != "145-36" {
+	if bs, err := c.boards(ctx); err != nil || len(bs) != 1 || bs[0].ID != "1-2" {
 		t.Fatalf("boards: %+v %v", bs, err)
 	}
 }

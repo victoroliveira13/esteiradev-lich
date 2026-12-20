@@ -239,6 +239,11 @@ type app struct {
 	erro           string
 	edicao         *edicao
 	fluxo          *rascunhoFluxo
+	depara         *dePara
+	// selFiltro and selEpoca serve the settings' long pickers: the filter
+	// typed, and a count that gives a picked panel a new key, so it shuts.
+	selFiltro string
+	selEpoca  int
 	// carregou is set once config.json was read, so the first frame says
 	// loading instead of "no flow".
 	carregou bool
@@ -351,7 +356,7 @@ func (a *app) esteiraDe(projeto string) *esteira {
 }
 
 func (a *app) onEvent(ctx context.Context, e extension.EventData) {
-	if a.onRevisao(ctx, e) || a.onCard(ctx, e) || a.onEtapa(e) || a.onFluxo(ctx, e) {
+	if a.onRevisao(ctx, e) || a.onCard(ctx, e) || a.onEtapa(e) || a.onFluxo(ctx, e) || a.onDePara(ctx, e) {
 		return
 	}
 	h := string(e.Handler)
@@ -896,11 +901,12 @@ func (a *app) despachar(ctx context.Context, c *cartao, e *esteira) {
 			}
 		}
 	}
-	prompt := ajuste + a.t("handoff", i18n.Args{"id": c.ID, "titulo": c.Titulo, "role": et.Papel, "home": casa}) + "\n\n" +
+	papel := a.t("handoff", i18n.Args{"id": c.ID, "titulo": c.Titulo, "role": et.Papel, "home": casa})
+	prompt := ajuste + papel + "\n\n" +
 		expandir(et.Prompt, c) + "\n\n" +
 		a.t("contract", i18n.Args{"file": statusFile, "done": concluido, "review": revisar, "back": devolver, "asked": perguntar})
 	if c.Pedido != "" {
-		prompt = a.t("handoff", i18n.Args{"id": c.ID, "titulo": c.Titulo, "role": et.Papel, "home": casa}) + "\n\n" + c.Pedido
+		prompt = papel + "\n\n" + c.Pedido
 	}
 	// The last stage's session would otherwise stand for this one until the
 	// new one opens, and its "done" would end this stage.

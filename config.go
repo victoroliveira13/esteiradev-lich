@@ -16,26 +16,19 @@ import (
 )
 
 const (
-	onFlowNew    extension.Handler = "flowNew"
 	onFlowEdit   extension.Handler = "flowEdit"
 	onFlowClose  extension.Handler = "flowClose"
 	onFlowSave   extension.Handler = "flowSave"
-	onFlowDelete extension.Handler = "flowDelete"
 	onFlowTest   extension.Handler = "flowTest"
-	onFlowKind                     = "flowKind:"
 	onFlowField                    = "flowField:"
-	onFlowMine   extension.Handler = "flowMine"
 	onFlowSel                      = "flowSel:"
 	onFlowFind   extension.Handler = "flowFind"
 	onFlowConn   extension.Handler = "flowConnect"
 	onFlowReconn extension.Handler = "flowReconnect"
-	onFlowAdv    extension.Handler = "flowAdvanced"
 	// A list longer than this opens as a panel with a filter, not a menu.
 	maxMenu = 15
 
 	arquivoSegredos = "segredos.json"
-	fonteYouTrack = "youtrack"
-	fonteComandos = "comandos"
 )
 
 // youtrack is a flow fed by a YouTrack project, from which the settings
@@ -64,23 +57,16 @@ type youtrack struct {
 
 // rascunhoFluxo is the settings dialog's draft of a flow; indice -1 is new.
 type rascunhoFluxo struct {
-	indice   int
-	tipo     string
-	e        esteira
-	yt       youtrack
-	token    string
-	avancado bool
-	// projs are lich's open projects, to pick the flow's from.
-	projs []string
+	indice int
+	e      esteira
+	yt     youtrack
+	token  string
 	// conectado names the token's user once YouTrack accepted it; what that
 	// YouTrack offers to pick from comes with it.
 	conectado  string
 	conectando bool
-	ytProjetos []projetoYT
 	campos     []campoYT
 	boards     []boardYT
-	filtro     string
-	epoca      int
 	teste      string
 	testErr    bool
 }
@@ -188,13 +174,12 @@ func comando(ctx context.Context, env []string, s string) *exec.Cmd {
 
 // abrirFluxo opens the settings dialog on flow i, or on a new one for i < 0.
 func (a *app) abrirFluxo(ctx context.Context, i int) {
-	r := &rascunhoFluxo{indice: i, tipo: fonteYouTrack, e: esteira{Worktree: "feat/{id}"}}
+	r := &rascunhoFluxo{indice: i, e: esteira{Worktree: "feat/{id}"}}
 	if i >= 0 && i < len(a.cfg.Esteiras) {
 		r.e = a.cfg.Esteiras[i]
 		r.e.Etapas = nil
-		r.tipo = fonteComandos
 		if r.e.YouTrack != nil {
-			r.tipo, r.yt = fonteYouTrack, *r.e.YouTrack
+			r.yt = *r.e.YouTrack
 		}
 	}
 	// A new flow takes the connection another flow already made.
@@ -208,11 +193,6 @@ func (a *app) abrirFluxo(ctx context.Context, i int) {
 	// way connects with it.
 	if r.token == "" {
 		r.token = os.Getenv("YOUTRACK_TOKEN")
-	}
-	if projetos, err := a.conn.Projects(ctx); err == nil {
-		for _, p := range projetos {
-			r.projs = append(r.projs, p.Name)
-		}
 	}
 	a.fluxo = r
 	if r.yt.URL != "" && r.token != "" {
@@ -239,12 +219,8 @@ func (a *app) conectar(ctx context.Context) {
 	cli, projetoID, shortName := novoClienteYT(r.yt.URL, r.token), r.yt.ProjetoID, r.yt.Projeto
 	go func() {
 		nome, err := cli.eu(ctx)
-		var projetos []projetoYT
 		var boards []boardYT
 		var campos []campoYT
-		if err == nil {
-			projetos, err = cli.projetos(ctx)
-		}
 		if err == nil {
 			boards, err = cli.boards(ctx)
 		}
@@ -260,36 +236,10 @@ func (a *app) conectar(ctx context.Context) {
 				a.erro = err.Error()
 				return
 			}
-			r.conectado, r.ytProjetos, r.boards, r.campos = nome, projetos, boards, campos
+			r.conectado, r.boards, r.campos = nome, boards, campos
 			if campos != nil {
 				r.yt.completar(campos)
 			}
-		}
-	}()
-}
-
-// escolherProjetoYT picks the YouTrack project and brings its fields.
-func (a *app) escolherProjetoYT(ctx context.Context, shortName string) {
-	r := a.fluxo
-	for _, p := range r.ytProjetos {
-		if p.ShortName == shortName {
-			r.yt.Projeto, r.yt.ProjetoID = p.ShortName, p.ID
-		}
-	}
-	r.campos = nil
-	cli, id, shortName := novoClienteYT(r.yt.URL, r.token), r.yt.ProjetoID, r.yt.Projeto
-	go func() {
-		campos, err := cli.campos(ctx, id, shortName)
-		a.prontos <- func() {
-			if a.fluxo != r || r.yt.ProjetoID != id {
-				return
-			}
-			if err != nil {
-				a.erro = err.Error()
-				return
-			}
-			r.campos = campos
-			r.yt.completar(campos)
 		}
 	}()
 }
@@ -363,12 +313,6 @@ func (y *youtrack) completar(campos []campoYT) {
 func (a *app) onFluxo(ctx context.Context, ev extension.EventData) bool {
 	h := string(ev.Handler)
 	switch {
-	case ev.Handler == onFlowNew:
-		a.abrirFluxo(ctx, -1)
-		return true
-	case ev.Handler == onFlowEdit:
-		a.abrirFluxo(ctx, a.ativa)
-		return true
 	case a.fluxo == nil:
 		return false
 	}
@@ -376,14 +320,8 @@ func (a *app) onFluxo(ctx context.Context, ev extension.EventData) bool {
 	switch {
 	case ev.Handler == onFlowClose:
 		a.fluxo, a.erro = nil, ""
-	case strings.HasPrefix(h, onFlowKind):
-		r.tipo = strings.TrimPrefix(h, onFlowKind)
-	case ev.Handler == onFlowMine:
-		r.yt.Meus = ev.Checked
-	case ev.Handler == onFlowAdv:
-		r.avancado = ev.Checked
 	case ev.Handler == onFlowFind:
-		r.filtro = ev.Text
+		a.selFiltro = ev.Text
 	case ev.Handler == onFlowConn:
 		a.conectar(ctx)
 	case ev.Handler == onFlowReconn:
@@ -391,12 +329,8 @@ func (a *app) onFluxo(ctx context.Context, ev extension.EventData) bool {
 	case strings.HasPrefix(h, onFlowSel):
 		nome, valor, _ := strings.Cut(strings.TrimPrefix(h, onFlowSel), ":")
 		// A new panel key starts it shut: the pick closes it.
-		r.epoca++
-		r.filtro = ""
-		if nome == "ytProjeto" {
-			a.escolherProjetoYT(ctx, valor)
-			return true
-		}
+		a.selEpoca++
+		a.selFiltro = ""
 		if nome == "board" {
 			valor, _, _ = strings.Cut(valor, " ")
 		}
@@ -414,13 +348,6 @@ func (a *app) onFluxo(ctx context.Context, ev extension.EventData) bool {
 		a.testarFluxo(ctx)
 	case ev.Handler == onFlowSave:
 		if err := a.salvarFluxo(); err != nil {
-			a.erro = err.Error()
-			return true
-		}
-		a.fluxo, a.erro = nil, ""
-		a.atualizar(ctx)
-	case ev.Handler == onFlowDelete:
-		if err := a.excluirFluxo(); err != nil {
 			a.erro = err.Error()
 			return true
 		}
@@ -450,13 +377,10 @@ func (r *rascunhoFluxo) campo(nome string) *string {
 func (r *rascunhoFluxo) montar() esteira {
 	e := r.e
 	e.Projeto = strings.TrimSpace(e.Projeto)
-	e.YouTrack = nil
-	if r.tipo == fonteYouTrack {
-		yt := r.yt
-		yt.URL = strings.TrimRight(strings.TrimSpace(yt.URL), "/")
-		yt.aplicar(&e, dirScripts())
-		e.YouTrack = &yt
-	}
+	yt := r.yt
+	yt.URL = strings.TrimRight(strings.TrimSpace(yt.URL), "/")
+	yt.aplicar(&e, dirScripts())
+	e.YouTrack = &yt
 	return e
 }
 
@@ -471,9 +395,6 @@ func (a *app) validarFluxo(e esteira) error {
 	}
 	if y := e.YouTrack; y != nil && (y.URL == "" || y.Projeto == "" || y.Campo == "" || y.AFazer == "" || y.Atribuido == "") {
 		return errors.New(a.t("flow.youtrackMissing"))
-	}
-	if e.YouTrack == nil && strings.TrimSpace(e.Fonte) == "" {
-		return errors.New(a.t("flow.noSource"))
 	}
 	return nil
 }
@@ -522,43 +443,19 @@ func (a *app) salvarFluxo() error {
 		a.ativa = len(a.cfg.Esteiras) - 1
 		return a.gravar()
 	}
-	antigo := a.cfg.Esteiras[r.indice].Projeto
 	e.Etapas = a.cfg.Esteiras[r.indice].Etapas
 	a.cfg.Esteiras[r.indice] = e
-	// The cards belong to the flow by its project's name.
-	for _, lista := range [][]*cartao{a.cartoes, a.arquivados} {
-		for _, c := range lista {
-			if c.Projeto == antigo {
-				c.Projeto = e.Projeto
-			}
-		}
-	}
-	return a.gravar()
-}
-
-// excluirFluxo removes a flow with no card on its board or archived.
-func (a *app) excluirFluxo() error {
-	i := a.fluxo.indice
-	if i < 0 || i >= len(a.cfg.Esteiras) {
-		return nil
-	}
-	projeto := a.cfg.Esteiras[i].Projeto
-	for _, lista := range [][]*cartao{a.cartoes, a.arquivados} {
-		for _, c := range lista {
-			if c.Projeto == projeto {
-				return errors.New(a.t("flow.notEmpty"))
-			}
-		}
-	}
-	a.cfg.Esteiras = append(a.cfg.Esteiras[:i], a.cfg.Esteiras[i+1:]...)
-	a.ativa = 0
 	return a.gravar()
 }
 
 // seletor is a pick among opcoes for the draft's field nome; vazio, when set,
 // is the choice of none. A long list opens as a panel with a filter.
 func (a *app) seletor(nome, atual string, opcoes []string, vazio string) extension.Node {
-	r := a.fluxo
+	return a.seletorEm(onFlowSel, nome, atual, opcoes, vazio)
+}
+
+// seletorEm is seletor with picks sent as prefixo+nome+":"+option.
+func (a *app) seletorEm(prefixo, nome, atual string, opcoes []string, vazio string) extension.Node {
 	mostra := atual
 	if mostra == "" {
 		mostra = vazio
@@ -579,25 +476,25 @@ func (a *app) seletor(nome, atual string, opcoes []string, vazio string) extensi
 	if len(opcoes) <= maxMenu {
 		entradas := make([]extension.MenuEntry, len(opcoes))
 		for i, o := range opcoes {
-			entradas[i] = extension.MenuEntry{Kind: extension.MenuRadioItem, Label: rotulo(o), Checked: o == atual, OnSelect: extension.Handler(onFlowSel + nome + ":" + o)}
+			entradas[i] = extension.MenuEntry{Kind: extension.MenuRadioItem, Label: rotulo(o), Checked: o == atual, OnSelect: extension.Handler(prefixo + nome + ":" + o)}
 		}
 		return extension.DropdownMenu.New(extension.DropdownMenuProps{Entries: entradas}, gatilho)
 	}
-	filtro := strings.ToLower(r.filtro)
+	filtro := strings.ToLower(a.selFiltro)
 	var linhas []extension.Node
 	for _, o := range opcoes {
 		if filtro != "" && !strings.Contains(strings.ToLower(rotulo(o)), filtro) {
 			continue
 		}
-		linhas = append(linhas, extension.NavRow.New(extension.NavRowProps{On: o == atual, Height: 30, OnPress: extension.Handler(onFlowSel + nome + ":" + o)},
+		linhas = append(linhas, extension.NavRow.New(extension.NavRowProps{On: o == atual, Height: 30, OnPress: extension.Handler(prefixo + nome + ":" + o)},
 			extension.Box.New(extension.BoxProps{Height: 30, Justify: extension.JustifyCenter}, extension.Label.New(extension.LabelProps{Text: rotulo(o), MaxLines: 1}))))
 	}
 	return extension.DropdownPanel.New(extension.DropdownPanelProps{Trigger: gatilho, Width: 320},
 		extension.Box.New(extension.BoxProps{Gap: 6},
-			extension.Input.New(extension.InputProps{Value: r.filtro, Placeholder: a.t("sidebar.filter"), Leading: "search", Clearable: true, OnChange: onFlowFind}),
+			extension.Input.New(extension.InputProps{Value: a.selFiltro, Placeholder: a.t("sidebar.filter"), Leading: "search", Clearable: true, OnChange: onFlowFind}),
 			extension.Box.New(extension.BoxProps{Height: float64(min(len(linhas), 10)*30 + 2)},
 				extension.Scroll.New(extension.ScrollProps{}, extension.Box.New(extension.BoxProps{}, linhas...)))),
-	).WithKey(fmt.Sprintf("flow:%s:%d", nome, r.epoca))
+	).WithKey(fmt.Sprintf("sel:%s%s:%d", prefixo, nome, a.selEpoca))
 }
 
 func (a *app) dialogoFluxo() extension.Node {
@@ -611,64 +508,23 @@ func (a *app) dialogoFluxo() extension.Node {
 	linha := func(nos ...extension.Node) extension.Node {
 		return linhaDeCampos(nos...)
 	}
-	secao := func(t string) extension.Node {
-		return extension.Label.New(extension.LabelProps{Text: t, Weight: extension.FontSemibold, Size: 13})
-	}
 	nota := func(t, cor string) extension.Node {
 		return extension.Label.New(extension.LabelProps{Text: t, Size: 12, Color: cor})
 	}
 
-	projeto := texto("projeto", a.t("flow.project"), r.e.Projeto, a.t("flow.projectHint"))
-	if len(r.projs) > 0 {
-		projeto = rotulado(a.t("flow.project"), a.seletor("projeto", r.e.Projeto, r.projs, ""))
-	}
-	corpo := []extension.Node{
-		a.avisoErro(),
-		linha(projeto, rotulado(a.t("flow.source"), extension.DropdownMenu.New(extension.DropdownMenuProps{Entries: []extension.MenuEntry{
-			{Kind: extension.MenuRadioItem, Label: "YouTrack", Checked: r.tipo == fonteYouTrack, OnSelect: extension.Handler(onFlowKind + fonteYouTrack)},
-			{Kind: extension.MenuRadioItem, Label: a.t("flow.commands"), Checked: r.tipo == fonteComandos, OnSelect: extension.Handler(onFlowKind + fonteComandos)},
-		}}, extension.SelectTrigger.New(extension.SelectTriggerProps{Value: map[string]string{fonteYouTrack: "YouTrack", fonteComandos: a.t("flow.commands")}[r.tipo]})))),
-	}
-	switch {
-	case r.tipo == fonteComandos:
-		for _, c := range []struct{ nome, valor string }{
-			{"fonte", r.e.Fonte}, {"grupos", r.e.Grupos}, {"detalhe", r.e.Detalhe}, {"encerrados", r.e.Encerrados},
-			{"bloqueados", r.e.Bloqueados}, {"respostas", r.e.Respostas}, {"origem", r.e.Origem},
-		} {
-			corpo = append(corpo, texto(c.nome, a.t("flow.cmd."+c.nome), c.valor, ""))
-		}
-	case r.conectado == "":
+	corpo := []extension.Node{a.avisoErro()}
+	if r.conectado != "" {
+		corpo = append(corpo, a.camposYouTrack()...)
+	} else {
 		botao := a.t("flow.connect")
 		if r.conectando {
 			botao = a.t("flow.connecting")
 		}
-		corpo = append(corpo, secao(a.t("flow.connection")),
-			texto("url", a.t("flow.url"), r.yt.URL, "https://youtrack.exemplo.com"),
-			texto("token", a.t("flow.token"), r.token, ""),
+		corpo = append(corpo,
+			linha(texto("url", a.t("flow.url"), r.yt.URL, "https://youtrack.exemplo.com"), texto("token", a.t("flow.token"), r.token, "")),
 			nota(a.t("flow.tokenHint"), corApagada),
 			extension.Box.New(extension.BoxProps{Direction: extension.DirectionRow},
 				extension.Button.New(extension.ButtonProps{Text: botao, Disabled: r.conectando, OnPress: onFlowConn})))
-	default:
-		var projetos []string
-		for _, p := range r.ytProjetos {
-			projetos = append(projetos, p.ShortName)
-		}
-		corpo = append(corpo,
-			extension.Box.New(extension.BoxProps{Direction: extension.DirectionRow, Gap: 8, Align: extension.AlignCenter},
-				extension.Glyph.New(extension.GlyphProps{Name: "circle-check", Size: 14, Color: corConcluida}),
-				extension.Box.New(extension.BoxProps{Grow: 1}, nota(a.t("flow.connected", i18n.Args{"user": r.conectado, "url": r.yt.URL}), "")),
-				extension.Button.New(extension.ButtonProps{Text: a.t("flow.change"), Variant: extension.VariantGhost, Size: extension.SizeSM, OnPress: onFlowReconn})),
-			rotulado(a.t("flow.ytProject"), a.seletor("ytProjeto", r.yt.Projeto, projetos, "")))
-		corpo = append(corpo, a.camposYouTrack()...)
-	}
-	corpo = append(corpo, extension.CheckRow.New(extension.CheckRowProps{Checked: r.avancado, Label: a.t("flow.advanced"), OnChange: onFlowAdv}))
-	if r.avancado {
-		corpo = append(corpo,
-			linha(texto("worktree", a.t("flow.worktree"), r.e.Worktree, "feat/{id}"),
-				texto("base", a.t("flow.base"), r.e.Base, "main"),
-				texto("remoto", a.t("flow.remote"), r.e.Remoto, "origin")),
-			linha(texto("nomeGrupo", a.t("flow.groupName"), r.e.NomeGrupo, a.t("sidebar.group")),
-				texto("nomeDestaque", a.t("flow.highlightName"), r.e.NomeDestaque, a.t("sidebar.highlights"))))
 	}
 	if r.teste != "" {
 		cor := corConcluida
@@ -681,7 +537,6 @@ func (a *app) dialogoFluxo() extension.Node {
 	titulo := a.t("flow.new")
 	if r.indice >= 0 {
 		titulo = a.t("flow.title", i18n.Args{"project": a.cfg.Esteiras[r.indice].Projeto})
-		acoes = append(acoes, extension.Button.New(extension.ButtonProps{Text: a.t("flow.delete"), Variant: extension.VariantGhost, OnPress: onFlowDelete}))
 	}
 	acoes = append(acoes,
 		extension.Button.New(extension.ButtonProps{Text: a.t("flow.test"), Variant: extension.VariantOutline, OnPress: onFlowTest}),
@@ -739,14 +594,6 @@ func (a *app) camposYouTrack() []extension.Node {
 	}
 	nenhum := a.t("flow.none")
 	return []extension.Node{
-		extension.Label.New(extension.LabelProps{Text: a.t("flow.queue"), Weight: extension.FontSemibold, Size: 13}),
-		linha(sel(a.t("flow.stateField"), "campo", r.yt.Campo, nomes(comValores), ""),
-			sel(a.t("flow.todo"), "aFazer", r.yt.AFazer, valores(r.yt.Campo), "")),
-		linha(sel(a.t("flow.done"), "concluido", r.yt.Concluido, valores(r.yt.Campo), ""),
-			sel(a.t("flow.blocked"), "bloqueado", r.yt.Bloqueado, valores(r.yt.Campo), nenhum)),
-		linha(sel(a.t("flow.assigneeField"), "atribuido", r.yt.Atribuido, nomes(func(c campoYT) bool { return c.Tipo == "user" }), ""),
-			extension.Box.New(extension.BoxProps{Justify: extension.JustifyEnd},
-				extension.CheckRow.New(extension.CheckRowProps{Checked: r.yt.Meus, Label: a.t("flow.mine"), OnChange: onFlowMine}))),
 		linha(sel(a.t("flow.groupField"), "grupo", r.yt.Grupo, nomes(comValores), nenhum),
 			sel(a.t("flow.board"), "board", boardAtual, boards, nenhum)),
 		linha(sel(a.t("flow.highlightField"), "campoDestaque", r.yt.CampoDestaque, nomes(comValores), nenhum),
