@@ -39,6 +39,9 @@ func (a *app) tela() extension.Node {
 	if a.edicao != nil {
 		filhos = append(filhos, a.dialogoEtapa())
 	}
+	if a.fluxo != nil {
+		filhos = append(filhos, a.dialogoFluxo())
+	}
 	if a.tomado != nil {
 		filhos = append(filhos, a.dialogoTomado())
 	}
@@ -61,6 +64,8 @@ func (a *app) topo() extension.Node {
 	filhos = append(filhos, a.resumo()...)
 	filhos = append(filhos,
 		extension.Box.New(extension.BoxProps{Grow: 1}),
+		extension.IconAction.New(extension.IconActionProps{Icon: "plus", Label: a.t("flow.new"), OnPress: onFlowNew}),
+		extension.IconAction.New(extension.IconActionProps{Icon: "settings", Label: a.t("flow.edit"), OnPress: onFlowEdit}),
 		extension.IconAction.New(extension.IconActionProps{Icon: "archive-restore", Label: a.t("closeDone.label"), OnPress: onCloseDone}),
 		extension.IconAction.New(extension.IconActionProps{Icon: "refresh-cw", Label: a.t("refresh"), OnPress: onRefresh}),
 	)
@@ -460,7 +465,8 @@ func (a *app) colunas() extension.Node {
 		if !a.carregou {
 			return extension.EmptyState.New(extension.EmptyStateProps{Icon: "loader", Title: a.t("loading")})
 		}
-		return extension.EmptyState.New(extension.EmptyStateProps{Icon: "kanban", Title: a.t("noFlow")})
+		return extension.EmptyState.New(extension.EmptyStateProps{Icon: "kanban", Title: a.t("noFlow"), Description: a.t("flow.start")},
+			extension.Button.New(extension.ButtonProps{Text: a.t("flow.new"), Icon: "plus", OnPress: onFlowNew}))
 	}
 	cols := make([]extension.Node, 0, len(e.Etapas)+1)
 	for i, et := range e.Etapas {

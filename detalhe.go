@@ -106,9 +106,9 @@ func (a *app) abrirCard(ctx context.Context, id string) {
 		return
 	}
 	cache := filepath.Join(a.dataDir, "cache")
-	comando := e.Detalhe + " " + shellQuote(id) + " " + shellQuote(cache)
+	cmd := comando(ctx, a.ambiente(e), e.Detalhe+" "+shellQuote(id)+" "+shellQuote(cache))
 	go func() {
-		card, figuras, err := carregarCard(ctx, comando)
+		card, figuras, err := carregarCard(cmd)
 		a.prontos <- func() {
 			v.carregando, v.card, v.figuras = false, card, figuras
 			if err != nil {
@@ -118,8 +118,7 @@ func (a *app) abrirCard(ctx context.Context, id string) {
 	}()
 }
 
-func carregarCard(ctx context.Context, comando string) (*detalheCard, map[string]figura, error) {
-	cmd := exec.CommandContext(ctx, "sh", "-c", comando)
+func carregarCard(cmd *exec.Cmd) (*detalheCard, map[string]figura, error) {
 	cmd.Stderr = os.Stderr
 	out, err := cmd.Output()
 	if err != nil {

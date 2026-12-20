@@ -27,7 +27,15 @@ sobe de novo).
 
 ## Configurar
 
-`config.json` no diretório de dados da extensão (`~/.config/lich/extension-data/esteira/`). Exemplo com o YouTrack:
+Pela própria Esteira: **Nova esteira** (o `+` no cabeçalho, ou o botão do quadro vazio) pede o projeto do lich e a
+fonte das demandas, e a engrenagem edita a esteira aberta. Com o YouTrack, a tela pede URL, token, projeto e os campos
+(estado, responsável, grupo, destaque), escreve os comandos abaixo sobre os scripts de `exemplos/` e **Testar fonte**
+diz quantas demandas a busca traz. O token fica em `segredos.json` (permissão 0600), fora do `config.json`; sem ele, os
+scripts usam o `YOUTRACK_TOKEN` do ambiente do lich. Cada esteira é um projeto do lich, e com mais de uma o cabeçalho
+mostra uma aba por projeto.
+
+A tela grava o `config.json` no diretório de dados da extensão (`~/.config/lich/extension-data/esteira/`), que também
+se edita à mão. Exemplo com o YouTrack:
 
 ```json
 {

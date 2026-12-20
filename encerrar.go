@@ -31,7 +31,7 @@ func (a *app) encerrarConcluidos(ctx context.Context) {
 	if len(ids) == 0 {
 		return
 	}
-	out, err := exec.CommandContext(ctx, "sh", "-c", e.Encerrados+" "+strings.Join(ids, " ")).Output()
+	out, err := comando(ctx, a.ambiente(e), e.Encerrados+" "+strings.Join(ids, " ")).Output()
 	if err != nil {
 		a.erro = fmt.Sprintf("%s: %v", e.Projeto, err)
 		return

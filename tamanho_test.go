@@ -15,7 +15,7 @@ func TestTelaDoCardCabeNoTetoDoLich(t *testing.T) {
 	if arq == "" {
 		t.Skip("ESTEIRA_CARD não definido")
 	}
-	card, figuras, err := carregarCard(t.Context(), "cat "+arq)
+	card, figuras, err := carregarCard(comando(t.Context(), nil, "cat "+arq))
 	if err != nil {
 		t.Fatal(err)
 	}

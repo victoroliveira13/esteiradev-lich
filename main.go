@@ -112,6 +112,9 @@ type esteira struct {
 	// highlighted demands, "sprint" and "Bugs" say; without them, neutral words.
 	NomeGrupo    string `json:"nomeGrupo,omitempty"`
 	NomeDestaque string `json:"nomeDestaque,omitempty"`
+	// YouTrack is set when the settings screen wrote the commands above
+	// from a YouTrack project; it keeps what to write them from again.
+	YouTrack *youtrack `json:"youtrack,omitempty"`
 }
 
 func (e *esteira) remoto() string {
@@ -235,6 +238,7 @@ type app struct {
 	grupo          string
 	erro           string
 	edicao         *edicao
+	fluxo          *rascunhoFluxo
 	// carregou is set once config.json was read, so the first frame says
 	// loading instead of "no flow".
 	carregou bool
@@ -347,7 +351,7 @@ func (a *app) esteiraDe(projeto string) *esteira {
 }
 
 func (a *app) onEvent(ctx context.Context, e extension.EventData) {
-	if a.onRevisao(ctx, e) || a.onCard(ctx, e) || a.onEtapa(e) {
+	if a.onRevisao(ctx, e) || a.onCard(ctx, e) || a.onEtapa(e) || a.onFluxo(ctx, e) {
 		return
 	}
 	h := string(e.Handler)
@@ -494,8 +498,9 @@ func (a *app) voltarArquivado(ctx context.Context, key string) {
 	if e == nil {
 		return
 	}
+	cmd := comando(ctx, a.ambiente(e), e.Fonte)
 	go func() {
-		fila, err := rodarJSON[item](ctx, e.Fonte)
+		fila, err := rodarJSON[item](cmd)
 		a.prontos <- func() {
 			if err != nil {
 				a.erro = fmt.Sprintf("%s: %v", e.Projeto, err)
@@ -606,10 +611,14 @@ func (a *app) cartaoDaSessao(id string) *cartao {
 func (a *app) atualizar(ctx context.Context) {
 	a.erro = ""
 	raw, err := os.ReadFile(filepath.Join(a.dataDir, "config.json"))
+	a.carregou = true
+	if errors.Is(err, fs.ErrNotExist) {
+		// A fresh install: the board offers the settings screen instead.
+		return
+	}
 	if err == nil {
 		err = json.Unmarshal(raw, &a.cfg)
 	}
-	a.carregou = true
 	if err != nil {
 		a.erro = a.t("noConfig", i18n.Args{"path": filepath.Join(a.dataDir, "config.json"), "error": err.Error()})
 		return
@@ -656,8 +665,7 @@ func (a *app) atualizar(ctx context.Context) {
 	}
 }
 
-func rodarJSON[T any](ctx context.Context, comando string) ([]T, error) {
-	cmd := exec.CommandContext(ctx, "sh", "-c", comando)
+func rodarJSON[T any](cmd *exec.Cmd) ([]T, error) {
 	cmd.Stderr = os.Stderr
 	out, err := cmd.Output()
 	if err != nil {
@@ -1380,6 +1388,7 @@ func (a *app) buscarLento(ctx context.Context) {
 			concluidos = append(concluidos, shellQuote(c.ID))
 		}
 	}
+	env := a.ambiente(&esteira)
 	var perguntas []string
 	for _, c := range a.arquivados {
 		if c.Projeto == esteira.Projeto && !c.Perguntado.IsZero() && !c.Respondido {
@@ -1389,7 +1398,7 @@ func (a *app) buscarLento(ctx context.Context) {
 	go func() {
 		var respondidos map[string]bool
 		if esteira.Respostas != "" && len(perguntas) > 0 {
-			out, err := exec.CommandContext(ctx, "sh", "-c", esteira.Respostas+" "+strings.Join(perguntas, " ")).Output()
+			out, err := comando(ctx, env, esteira.Respostas+" "+strings.Join(perguntas, " ")).Output()
 			if err != nil {
 				log.Printf("respostas: %v", err)
 			}
@@ -1400,7 +1409,7 @@ func (a *app) buscarLento(ctx context.Context) {
 		}
 		var bloqueados map[string]bool
 		if esteira.Bloqueados != "" && len(concluidos) > 0 {
-			out, err := exec.CommandContext(ctx, "sh", "-c", esteira.Bloqueados+" "+strings.Join(concluidos, " ")).Output()
+			out, err := comando(ctx, env, esteira.Bloqueados+" "+strings.Join(concluidos, " ")).Output()
 			if err != nil {
 				log.Printf("bloqueados: %v", err)
 			}
@@ -1409,11 +1418,11 @@ func (a *app) buscarLento(ctx context.Context) {
 				bloqueados[id] = true
 			}
 		}
-		fila, errFila := rodarJSON[item](ctx, esteira.Fonte)
+		fila, errFila := rodarJSON[item](comando(ctx, env, esteira.Fonte))
 		var grupos []grupo
 		var errGrupos error
 		if esteira.Grupos != "" {
-			grupos, errGrupos = rodarJSON[grupo](ctx, esteira.Grupos)
+			grupos, errGrupos = rodarJSON[grupo](comando(ctx, env, esteira.Grupos))
 		}
 		type revisao struct {
 			pr      *extension.PullRequest
