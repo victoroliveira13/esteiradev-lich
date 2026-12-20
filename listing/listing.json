@@ -1,1 +1,8 @@
-{ "categories": ["agents", "issues"] }
+{
+  "categories": ["agents", "issues"],
+  "cover": "cover.png",
+  "screenshots": [
+    { "file": "screenshots/board.png", "alt": "The board: the sprint's YouTrack demands on the left, and the cards moving through the Planner, Dev, QA and Delivery agent stages, one waiting for the person to release it" },
+    { "file": "screenshots/card.png", "alt": "A card's own screen: the demand's fields, its Markdown description and the comments, read from YouTrack" }
+  ]
+}
