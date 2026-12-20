@@ -125,7 +125,7 @@ func (a *app) lateral() extension.Node {
 		}
 		lista = nil
 		if len(bugs) > 0 {
-			lista = append(append(lista, secaoLateral(a.t("sidebar.bugs"), len(bugs), corBug)), bugs...)
+			lista = append(append(lista, secaoLateral(a.nomeDestaque(), len(bugs), corBug)), bugs...)
 		}
 		if len(demais) > 0 {
 			lista = append(lista, secaoLateral(rotulo, len(demais), ""))
@@ -167,11 +167,11 @@ func (a *app) menuDeGrupo(opcoes []grupo, ativo string) extension.Node {
 	var ocultas []extension.Node
 	for _, g := range opcoes {
 		if a.grupoOculto(g.Nome) {
-			olho := extension.IconAction.New(extension.IconActionProps{Icon: "eye-off", Label: a.t("sidebar.showGroup"), OnPress: extension.Handler(onShowGroup + g.Nome)})
+			olho := extension.IconAction.New(extension.IconActionProps{Icon: "eye-off", Label: a.t("sidebar.showGroup", i18n.Args{"group": a.nomeGrupo()}), OnPress: extension.Handler(onShowGroup + g.Nome)})
 			ocultas = append(ocultas, a.linhaGrupo(&olho, g.Nome, g.Periodo, false, true, extension.Handler(onShowGroup+g.Nome)))
 			continue
 		}
-		olho := extension.IconAction.New(extension.IconActionProps{Icon: "eye", Label: a.t("sidebar.hideGroup"), OnPress: extension.Handler(onHideGroup + g.Nome)})
+		olho := extension.IconAction.New(extension.IconActionProps{Icon: "eye", Label: a.t("sidebar.hideGroup", i18n.Args{"group": a.nomeGrupo()}), OnPress: extension.Handler(onHideGroup + g.Nome)})
 		linhas = append(linhas, a.linhaGrupo(&olho, g.Nome, g.Periodo, g.Nome == ativo, false, extension.Handler(onGroup+g.Nome)))
 	}
 	// The hidden groups gather under one row at the foot, opened on demand;

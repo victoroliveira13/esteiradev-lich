@@ -72,6 +72,7 @@ sobe de novo).
   você libera o card (para o que age fora da máquina: commit, push, PR).
 - `bloqueados` (opcional): um comando como o `encerrados`, que recebe os ids dos cards concluídos e imprime os bloqueados na fonte (o mesmo `youtrack-encerrados.sh` com `Fila BLOCKED`, por exemplo). O card bloqueado fica vermelho e aparece em "Esperam você".
 - `base` (opcional): a branch do remoto de onde nasce a worktree de um card novo, por exemplo `main`. A esteira faz `git fetch <remoto> <base>` e cria a branch do card em `<remoto>/<base>`; uma branch que já existe fica como está. Sem `base`, a worktree nasce da branch em que o projeto está. `remoto` (opcional) nomeia o remoto, `origin` sem ele.
+- `nomeGrupo` e `nomeDestaque` (opcionais): como a lateral chama um grupo e a seção das demandas em destaque, `"sprint"` e `"Bugs"` por exemplo. Sem eles, "grupo" e "Em destaque".
 - `iniciarDestaque` (opcional, `true`/`false`): inicia sozinho, a cada atualização da fila, as demandas em destaque (os bugs, na fonte do YouTrack) que não estão no quadro, arquivadas nem ocultas, e nunca uma que você tirou da esteira. Respeita o `limite` de cada etapa.
 - `tratarRevisao` e `ghUsuario` (opcionais): o papel que recebe as threads abertas do PR, e a conta do `gh` a usar.
 

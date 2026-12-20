@@ -9,15 +9,16 @@
     "unhide": "Voltar para a fila",
     "showHidden": "Ocultos ({n})",
     "backToQueue": "Ver a fila",
-    "hideGroup": "Ocultar esta sprint",
-    "showGroup": "Mostrar esta sprint",
+    "hideGroup": "Ocultar {group}",
+    "showGroup": "Mostrar {group}",
     "hiddenGroups": {
-      "one": "{count} sprint oculta",
-      "other": "{count} sprints ocultas"
+      "one": "{count} oculto",
+      "other": "{count} ocultos"
     },
     "archived": "Arquivados",
     "unshelve": "Voltar para a esteira",
-    "bugs": "Bugs"
+    "group": "grupo",
+    "highlights": "Em destaque"
   },
   "taken": {
     "title": "{id} não está mais livre",

@@ -747,3 +747,16 @@ func TestBranchNovaNasceDoRemotoConfigurado(t *testing.T) {
 		t.Fatal("sem remoto configurado, origin")
 	}
 }
+
+func TestLateralUsaOsNomesDoConfig(t *testing.T) {
+	cat, _ := i18n.OpenDir(".")
+	a := &app{cat: cat, lang: i18n.FromEnv(), cfg: config{Esteiras: []esteira{{Projeto: "p"}}}}
+	neutro := a.nomeDestaque()
+	if neutro == "" || neutro == "Bugs" || strings.Contains(a.t("sidebar.hideGroup", i18n.Args{"group": a.nomeGrupo()}), "sprint") {
+		t.Fatalf("sem config, nomes neutros: %q, %q", neutro, a.nomeGrupo())
+	}
+	a.cfg.Esteiras[0].NomeGrupo, a.cfg.Esteiras[0].NomeDestaque = "sprint", "Bugs"
+	if a.nomeDestaque() != "Bugs" || !strings.Contains(a.t("sidebar.hideGroup", i18n.Args{"group": a.nomeGrupo()}), "sprint") {
+		t.Fatalf("com config: %q, %q", a.nomeDestaque(), a.nomeGrupo())
+	}
+}

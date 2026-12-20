@@ -108,6 +108,10 @@ type esteira struct {
 	Base string `json:"base,omitempty"`
 	// Remoto is the remote Base is fetched from; without it, origin.
 	Remoto string `json:"remoto,omitempty"`
+	// NomeGrupo and NomeDestaque are what the sidebar calls a group and the
+	// highlighted demands, "sprint" and "Bugs" say; without them, neutral words.
+	NomeGrupo    string `json:"nomeGrupo,omitempty"`
+	NomeDestaque string `json:"nomeDestaque,omitempty"`
 }
 
 func (e *esteira) remoto() string {
@@ -302,6 +306,22 @@ func main() {
 
 func (a *app) t(key string, args ...i18n.Args) string {
 	return a.cat.In(a.lang.Tag(), "board."+key, args...)
+}
+
+// nomeGrupo is what the sidebar calls a group.
+func (a *app) nomeGrupo() string {
+	if e := a.esteira(); e != nil && e.NomeGrupo != "" {
+		return e.NomeGrupo
+	}
+	return a.t("sidebar.group")
+}
+
+// nomeDestaque heads the highlighted demands in the sidebar.
+func (a *app) nomeDestaque() string {
+	if e := a.esteira(); e != nil && e.NomeDestaque != "" {
+		return e.NomeDestaque
+	}
+	return a.t("sidebar.highlights")
 }
 
 func (a *app) send(msg extension.Message) {

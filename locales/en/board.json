@@ -9,15 +9,16 @@
     "unhide": "Back to the queue",
     "showHidden": "Hidden ({n})",
     "backToQueue": "See the queue",
-    "hideGroup": "Hide this sprint",
-    "showGroup": "Show this sprint",
+    "hideGroup": "Hide {group}",
+    "showGroup": "Show {group}",
     "hiddenGroups": {
-      "one": "{count} hidden sprint",
-      "other": "{count} hidden sprints"
+      "one": "{count} hidden",
+      "other": "{count} hidden"
     },
     "archived": "Archived",
     "unshelve": "Back to the board",
-    "bugs": "Bugs"
+    "group": "group",
+    "highlights": "Highlighted"
   },
   "taken": {
     "title": "{id} is no longer free",
