@@ -616,7 +616,7 @@ func TestBranchNovaNasceDaBaseAtualizadaDoRemoto(t *testing.T) {
 	git(local, "commit", "-q", "--allow-empty", "-m", "da outra")
 	git(remoto, "commit", "-q", "--allow-empty", "-m", "dois")
 
-	if err := criarBranch(context.Background(), local, "feat/X-1", "main"); err != nil {
+	if err := criarBranch(context.Background(), local, "feat/X-1", "origin", "main"); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := git(local, "rev-parse", "feat/X-1"), git(remoto, "rev-parse", "main"); got != want {
@@ -625,7 +625,7 @@ func TestBranchNovaNasceDaBaseAtualizadaDoRemoto(t *testing.T) {
 	// A branch that exists keeps its work.
 	git(local, "commit", "-q", "--allow-empty", "-m", "mais")
 	antes := git(local, "rev-parse", "feat/outra")
-	if err := criarBranch(context.Background(), local, "feat/outra", "main"); err != nil {
+	if err := criarBranch(context.Background(), local, "feat/outra", "origin", "main"); err != nil {
 		t.Fatal(err)
 	}
 	if git(local, "rev-parse", "feat/outra") != antes {
@@ -715,5 +715,35 @@ func TestCardSendoTratadoNaoPedeAtencao(t *testing.T) {
 
 	if revisao.Etapa != 0 || a.espera(revisao) != nil || a.corDoCard(revisao, false) == corBug {
 		t.Fatalf("card em tratamento ainda pede atenção: %+v", revisao)
+	}
+}
+
+func TestBranchNovaNasceDoRemotoConfigurado(t *testing.T) {
+	git := func(dir string, args ...string) string {
+		t.Helper()
+		out, err := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	raiz := t.TempDir()
+	fork, upstream, local := filepath.Join(raiz, "fork"), filepath.Join(raiz, "upstream"), filepath.Join(raiz, "local")
+	git(raiz, "init", "-q", "-b", "main", upstream)
+	git(upstream, "commit", "-q", "--allow-empty", "-m", "um")
+	git(raiz, "clone", "-q", upstream, fork)
+	git(raiz, "clone", "-q", fork, local)
+	git(local, "remote", "add", "upstream", upstream)
+	git(upstream, "commit", "-q", "--allow-empty", "-m", "só no upstream")
+
+	e := esteira{Remoto: "upstream"}
+	if err := criarBranch(context.Background(), local, "feat/X-1", e.remoto(), "main"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := git(local, "rev-parse", "feat/X-1"), git(upstream, "rev-parse", "main"); got != want {
+		t.Fatalf("feat/X-1 em %s, main do upstream em %s", got, want)
+	}
+	if (&esteira{}).remoto() != "origin" {
+		t.Fatal("sem remoto configurado, origin")
 	}
 }

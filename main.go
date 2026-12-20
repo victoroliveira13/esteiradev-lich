@@ -106,6 +106,15 @@ type esteira struct {
 	// Base is the remote branch a card's new worktree starts from, fetched
 	// first; without it, lich starts it from the project's checked out branch.
 	Base string `json:"base,omitempty"`
+	// Remoto is the remote Base is fetched from; without it, origin.
+	Remoto string `json:"remoto,omitempty"`
+}
+
+func (e *esteira) remoto() string {
+	if e.Remoto != "" {
+		return e.Remoto
+	}
+	return "origin"
 }
 
 type config struct {
@@ -679,7 +688,7 @@ func (a *app) destaquesLivres() []string {
 
 // prepararBranch makes a card's branch, before lich opens its worktree, from
 // the base as the remote has it now.
-func (a *app) prepararBranch(ctx context.Context, projeto, branch, base string) error {
+func (a *app) prepararBranch(ctx context.Context, projeto, branch, remoto, base string) error {
 	if base == "" || branch == "" {
 		return nil
 	}
@@ -693,29 +702,29 @@ func (a *app) prepararBranch(ctx context.Context, projeto, branch, base string) 
 		}
 		for _, s := range sessoes {
 			if s.Project == projeto && s.ProjectPath != "" {
-				return criarBranch(ctx, s.ProjectPath, branch, base)
+				return criarBranch(ctx, s.ProjectPath, branch, remoto, base)
 			}
 		}
 		return err
 	}
 	for _, p := range projetos {
 		if p.Name == projeto {
-			return criarBranch(ctx, p.Path, branch, base)
+			return criarBranch(ctx, p.Path, branch, remoto, base)
 		}
 	}
 	return fmt.Errorf("projeto %s não está aberto no lich", projeto)
 }
 
-// criarBranch creates branch at origin's base, fetched now. A branch that
+// criarBranch creates branch at the remote's base, fetched now. A branch that
 // exists already is left as it is: it holds the card's work.
-func criarBranch(ctx context.Context, dir, branch, base string) error {
+func criarBranch(ctx context.Context, dir, branch, remoto, base string) error {
 	if exec.CommandContext(ctx, "git", "-C", dir, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch).Run() == nil {
 		return nil
 	}
-	if out, err := exec.CommandContext(ctx, "git", "-C", dir, "fetch", "origin", base).CombinedOutput(); err != nil {
-		return fmt.Errorf("git fetch origin %s: %v: %s", base, err, strings.TrimSpace(string(out)))
+	if out, err := exec.CommandContext(ctx, "git", "-C", dir, "fetch", remoto, base).CombinedOutput(); err != nil {
+		return fmt.Errorf("git fetch %s %s: %v: %s", remoto, base, err, strings.TrimSpace(string(out)))
 	}
-	if out, err := exec.CommandContext(ctx, "git", "-C", dir, "branch", "--no-track", branch, "origin/"+base).CombinedOutput(); err != nil {
+	if out, err := exec.CommandContext(ctx, "git", "-C", dir, "branch", "--no-track", branch, remoto+"/"+base).CombinedOutput(); err != nil {
 		return fmt.Errorf("git branch %s: %v: %s", branch, err, strings.TrimSpace(string(out)))
 	}
 	return nil
@@ -875,7 +884,7 @@ func (a *app) despachar(ctx context.Context, c *cartao, e *esteira) {
 		var err error
 		// A card with a worktree already keeps its branch.
 		if !temWorktree {
-			err = a.prepararBranch(ctx, c.Projeto, params.Worktree, e.Base)
+			err = a.prepararBranch(ctx, c.Projeto, params.Worktree, e.remoto(), e.Base)
 		}
 		if err == nil {
 			aberta, err = a.conn.OpenSession(ctx, params)
