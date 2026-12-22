@@ -116,7 +116,11 @@ func (a *app) lateralUnica() extension.Node {
 		cab := extension.Box.New(extension.BoxProps{Direction: extension.DirectionRow, Gap: 8, PaddingX: 8, PaddingY: 6, Align: extension.AlignCenter},
 			extension.Label.New(extension.LabelProps{Text: a.esteira().Projeto, Weight: extension.FontSemibold, MaxLines: 1}),
 			extension.Label.New(extension.LabelProps{Text: strconv.Itoa(l.itens), Size: 12, Color: corApagada}))
-		secoes = append(secoes, escopo(extension.Box.New(extension.BoxProps{Gap: 2}, append([]extension.Node{cab}, l.nos...)...), i).WithKey("lado-"+strconv.Itoa(i)))
+		topo := []extension.Node{cab}
+		if len(l.opcoes) > 0 {
+			topo = append(topo, extension.Box.New(extension.BoxProps{PaddingX: 4, PaddingY: 4}, a.menuDeGrupo(l.opcoes, l.ativo)))
+		}
+		secoes = append(secoes, escopo(extension.Box.New(extension.BoxProps{Gap: 2}, append(topo, l.nos...)...), i).WithKey("lado-"+strconv.Itoa(i)))
 	})
 	cabecalho := extension.Box.New(extension.BoxProps{Direction: extension.DirectionRow, Gap: 8, PaddingX: 16, Height: 48, Align: extension.AlignCenter},
 		extension.Label.New(extension.LabelProps{Text: a.t("sidebar.title"), Weight: extension.FontSemibold}),
@@ -221,4 +225,25 @@ func (a *app) buscarTodas(ctx context.Context) {
 
 func (a *app) mostrarSecao(l conteudoLateral) bool {
 	return !a.cfg.OcultarVazios || l.itens > 0 || l.arquivados > 0
+}
+
+// grupoEscolhido is the group picked in the sidebar: on the one screen, the
+// open flow's own, since each project has its sprints.
+func (a *app) grupoEscolhido() string {
+	if e := a.esteira(); a.cfg.UmaTela && e != nil {
+		return a.grupoDe[e.Projeto]
+	}
+	return a.grupo
+}
+
+func (a *app) escolherGrupo(g string) {
+	e := a.esteira()
+	if !a.cfg.UmaTela || e == nil {
+		a.grupo = g
+		return
+	}
+	if a.grupoDe == nil {
+		a.grupoDe = map[string]string{}
+	}
+	a.grupoDe[e.Projeto] = g
 }

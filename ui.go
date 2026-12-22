@@ -153,7 +153,7 @@ func (a *app) listaLateral() conteudoLateral {
 			menu = append(menu, g)
 		}
 	}
-	ativo := grupoAtivo(a.grupo, menu, grupos)
+	ativo := grupoAtivo(a.grupoEscolhido(), menu, grupos)
 	var bugs []extension.Node
 	var demais []item
 	for _, it := range livres {

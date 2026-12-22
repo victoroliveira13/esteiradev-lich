@@ -246,10 +246,12 @@ type app struct {
 	epicosFechados map[string]bool
 	filtro         string
 	grupo          string
-	erro           string
-	edicao         *edicao
-	fluxo          *rascunhoFluxo
-	depara         *dePara
+	// grupoDe is each project's group on the one screen.
+	grupoDe map[string]string
+	erro    string
+	edicao  *edicao
+	fluxo   *rascunhoFluxo
+	depara  *dePara
 	// selFiltro and selEpoca serve the settings' long pickers: the filter
 	// typed, and a count that gives a picked panel a new key, so it shuts.
 	selFiltro string
@@ -409,7 +411,7 @@ func (a *app) onEvent(ctx context.Context, e extension.EventData) {
 			a.marcarOculto(chaveGrupo(est.Projeto, strings.TrimPrefix(h, onShowGroup)), false)
 		}
 	case strings.HasPrefix(h, onGroup):
-		a.grupo = strings.TrimPrefix(h, onGroup)
+		a.escolherGrupo(strings.TrimPrefix(h, onGroup))
 	case strings.HasPrefix(h, onProject):
 		a.ativa, _ = strconv.Atoi(strings.TrimPrefix(h, onProject))
 		a.atualizar(ctx)

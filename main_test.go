@@ -930,3 +930,16 @@ func TestLateralEscondeProjetoVazio(t *testing.T) {
 		t.Fatal("com a opção, só o projeto vazio some")
 	}
 }
+
+// On the one screen each project keeps its own sprint: picking one in a
+// project's section leaves the others as they were.
+func TestUmaTelaGuardaASprintDeCadaProjeto(t *testing.T) {
+	a := &app{cfg: config{UmaTela: true, Esteiras: []esteira{{Projeto: "log"}, {Projeto: "cdoc"}}}}
+	a.onEvent(context.Background(), extension.EventData{Handler: extension.Handler(marcaFaixa(1) + onGroup + "2026 - 12/2")})
+	if a.ativa = 1; a.grupoEscolhido() != "2026 - 12/2" {
+		t.Fatalf("cdoc: %q", a.grupoEscolhido())
+	}
+	if a.ativa = 0; a.grupoEscolhido() != "" {
+		t.Fatalf("log mudou para %q", a.grupoEscolhido())
+	}
+}
