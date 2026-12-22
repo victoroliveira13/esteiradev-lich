@@ -16,15 +16,16 @@ import (
 )
 
 const (
-	onFlowEdit   extension.Handler = "flowEdit"
-	onFlowClose  extension.Handler = "flowClose"
-	onFlowSave   extension.Handler = "flowSave"
-	onFlowTest   extension.Handler = "flowTest"
-	onFlowField                    = "flowField:"
-	onFlowSel                      = "flowSel:"
-	onFlowFind   extension.Handler = "flowFind"
-	onFlowConn   extension.Handler = "flowConnect"
-	onFlowReconn extension.Handler = "flowReconnect"
+	onFlowEdit    extension.Handler = "flowEdit"
+	onFlowClose   extension.Handler = "flowClose"
+	onFlowSave    extension.Handler = "flowSave"
+	onFlowTest    extension.Handler = "flowTest"
+	onFlowField                     = "flowField:"
+	onFlowSel                       = "flowSel:"
+	onFlowAutoBug extension.Handler = "flowAutoBug"
+	onFlowFind    extension.Handler = "flowFind"
+	onFlowConn    extension.Handler = "flowConnect"
+	onFlowReconn  extension.Handler = "flowReconnect"
 	// A list longer than this opens as a panel with a filter, not a menu.
 	maxMenu = 15
 
@@ -340,6 +341,8 @@ func (a *app) onFluxo(ctx context.Context, ev extension.EventData) bool {
 		if nome == "campo" || nome == "campoDestaque" {
 			r.yt.completar(r.campos)
 		}
+	case ev.Handler == onFlowAutoBug:
+		a.fluxo.e.IniciarDestaque = ev.Checked
 	case strings.HasPrefix(h, onFlowField):
 		if p := r.campo(strings.TrimPrefix(h, onFlowField)); p != nil {
 			*p = ev.Text
@@ -598,6 +601,7 @@ func (a *app) camposYouTrack() []extension.Node {
 			sel(a.t("flow.board"), "board", boardAtual, boards, nenhum)),
 		linha(sel(a.t("flow.highlightField"), "campoDestaque", r.yt.CampoDestaque, nomes(comValores), nenhum),
 			sel(a.t("flow.highlightValue"), "valorDestaque", r.yt.ValorDestaque, valores(r.yt.CampoDestaque), nenhum)),
+		extension.CheckRow.New(extension.CheckRowProps{Checked: r.e.IniciarDestaque, Label: a.t("flow.autoStart"), Note: a.t("flow.autoStartNote"), OnChange: onFlowAutoBug}),
 	}
 }
 

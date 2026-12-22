@@ -173,7 +173,9 @@
     "loadingFields": "Loading the project's fields…",
     "badURL": "The URL starts with https:// or http://",
     "noToken": "Give a YouTrack permanent token",
-    "noStages": "Start with no stages"
+    "noStages": "Start with no stages",
+    "autoStart": "Start the highlighted ones on their own",
+    "autoStartNote": "Each highlighted demand (the bugs) that reaches the queue enters the first stage without waiting for you."
   },
   "depara": {
     "title": "Projects",

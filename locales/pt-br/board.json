@@ -173,7 +173,9 @@
     "loadingFields": "Carregando os campos do projeto…",
     "badURL": "A URL começa com https:// ou http://",
     "noToken": "Informe um token permanente do YouTrack",
-    "noStages": "Começar sem etapas"
+    "noStages": "Começar sem etapas",
+    "autoStart": "Iniciar os destacados sozinho",
+    "autoStartNote": "Cada demanda destacada (os bugs) que chega à fila entra na primeira etapa sem esperar você."
   },
   "depara": {
     "title": "Projetos",

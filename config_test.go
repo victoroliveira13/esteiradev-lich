@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lichdotdev/lich/extension"
 	"github.com/lichdotdev/lich/extension/i18n"
 )
 
@@ -151,5 +152,21 @@ func TestClienteYouTrackLeProjetosCamposEBoards(t *testing.T) {
 	}
 	if bs, err := c.boards(ctx); err != nil || len(bs) != 1 || bs[0].ID != "1-2" {
 		t.Fatalf("boards: %+v %v", bs, err)
+	}
+}
+
+// Starting the bugs on their own is each project's choice, set in its
+// adjustments.
+func TestAjusteLigaOInicioDosBugsSoNoProjeto(t *testing.T) {
+	a := appComConfig(t)
+	yt := youtrack{URL: "https://yt", Projeto: "ABC", Campo: "State", AFazer: "Open", Atribuido: "Assignee"}
+	a.cfg.Esteiras = []esteira{{Projeto: "p", YouTrack: &yt, IniciarDestaque: true}, {Projeto: "q", IniciarDestaque: true}}
+	a.fluxo = &rascunhoFluxo{indice: 0, e: a.cfg.Esteiras[0], yt: yt}
+	a.onFluxo(context.Background(), extension.EventData{Handler: onFlowAutoBug, Checked: false})
+	if err := a.salvarFluxo(); err != nil {
+		t.Fatal(err)
+	}
+	if a.cfg.Esteiras[0].IniciarDestaque || !a.cfg.Esteiras[1].IniciarDestaque {
+		t.Fatalf("p: %v, q: %v", a.cfg.Esteiras[0].IniciarDestaque, a.cfg.Esteiras[1].IniciarDestaque)
 	}
 }
