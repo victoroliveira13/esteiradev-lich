@@ -247,6 +247,10 @@ func (a *app) conectar(ctx context.Context) {
 
 // completar fills what the draft lacks with the project's likely choices, and
 // drops a choice the project does not have.
+// nomesDeBloqueado are the state names taken for blocked, in the languages
+// YouTrack projects are written in.
+var nomesDeBloqueado = map[string]bool{"blocked": true, "bloqueado": true, "bloqueada": true, "impedido": true, "on hold": true}
+
 func (y *youtrack) completar(campos []campoYT) {
 	acha := func(nome string) *campoYT {
 		for i := range campos {
@@ -290,6 +294,12 @@ func (y *youtrack) completar(campos []campoYT) {
 		}
 		if !slices.Contains(c.Valores, y.Bloqueado) {
 			y.Bloqueado = ""
+			for _, v := range c.Valores {
+				if nomesDeBloqueado[strings.ToLower(v)] {
+					y.Bloqueado = v
+					break
+				}
+			}
 		}
 	}
 	if c := acha(y.Atribuido); c == nil || c.Tipo != "user" {

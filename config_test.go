@@ -170,3 +170,20 @@ func TestAjusteLigaOInicioDosBugsSoNoProjeto(t *testing.T) {
 		t.Fatalf("p: %v, q: %v", a.cfg.Esteiras[0].IniciarDestaque, a.cfg.Esteiras[1].IniciarDestaque)
 	}
 }
+
+// A state named as blocked is the blocked value, so the board marks the cards
+// the QA sends back without the person setting it.
+func TestCompletarAchaOEstadoBloqueado(t *testing.T) {
+	campos := []campoYT{{Nome: "Fila", Tipo: "state", Valores: []string{"TO DO", "DOING", "BLOCKED", "DONE"}, Resolvidos: map[string]bool{"DONE": true}}}
+	y := youtrack{}
+	y.completar(campos)
+	if y.Bloqueado != "BLOCKED" {
+		t.Fatalf("bloqueado = %q", y.Bloqueado)
+	}
+	campos[0].Valores = []string{"Aberto", "Bloqueado", "Fechado"}
+	y = youtrack{}
+	y.completar(campos)
+	if y.Bloqueado != "Bloqueado" {
+		t.Fatalf("bloqueado = %q", y.Bloqueado)
+	}
+}
