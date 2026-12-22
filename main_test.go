@@ -760,3 +760,24 @@ func TestLateralUsaOsNomesDoConfig(t *testing.T) {
 		t.Fatalf("com config: %q, %q", a.nomeDestaque(), a.nomeGrupo())
 	}
 }
+
+// A queue fetched for one flow lands after the person opened another tab: its
+// demands are not that tab's, and none of them starts there.
+func TestFilaDeOutraEsteiraNaoIniciaDestaque(t *testing.T) {
+	a := &app{dataDir: t.TempDir(), ocultos: map[string]bool{}, cfg: config{Esteiras: []esteira{
+		{Projeto: "log", IniciarDestaque: true},
+		{Projeto: "cdoc", IniciarDestaque: true},
+	}}}
+	a.receberFila("log", []item{{ID: "LOG-1", Titulo: "bug", Destaque: true}}, nil)
+	a.ativa = 1
+	if ids := a.destaquesLivres(); len(ids) != 0 {
+		t.Fatalf("a aba cdoc iniciaria %v, da fila do log", ids)
+	}
+	if fila := a.filaAtual(); len(fila) != 0 {
+		t.Fatalf("a aba cdoc mostra a fila do log: %v", fila)
+	}
+	a.ativa = 0
+	if ids := a.destaquesLivres(); len(ids) != 1 || ids[0] != "LOG-1" {
+		t.Fatalf("a aba log deveria iniciar LOG-1, iniciaria %v", ids)
+	}
+}

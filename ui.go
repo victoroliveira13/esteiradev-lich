@@ -84,7 +84,7 @@ func (a *app) lateral() extension.Node {
 	var livres, comOcultas []item
 	nOcultos := 0
 	e := a.esteira()
-	for _, it := range herdarGrupo(a.fila) {
+	for _, it := range herdarGrupo(a.filaAtual()) {
 		if e == nil || a.cartao(e.Projeto+"|"+it.ID) != nil || a.arquivado(e.Projeto+"|"+it.ID) {
 			continue
 		}
@@ -102,7 +102,7 @@ func (a *app) lateral() extension.Node {
 	}
 	grupos := gruposDe(livres)
 	var menu []grupo
-	for _, g := range a.grupos {
+	for _, g := range a.gruposAtuais() {
 		if !a.grupoOculto(g.Nome) {
 			menu = append(menu, g)
 		}
@@ -152,7 +152,7 @@ func (a *app) lateral() extension.Node {
 	)
 	campos := []extension.Node{extension.Input.New(extension.InputProps{Value: a.filtro, Placeholder: a.t("sidebar.filter"), Leading: "search", Clearable: true, Height: 32, OnChange: onFilter})}
 	// Built from every demand, so a hidden group stays in the menu to show again.
-	if opcoes := opcoesDeGrupo(a.grupos, gruposDe(comOcultas)); len(opcoes) > 0 {
+	if opcoes := opcoesDeGrupo(a.gruposAtuais(), gruposDe(comOcultas)); len(opcoes) > 0 {
 		campos = append(campos, a.menuDeGrupo(opcoes, ativo))
 	}
 	filtro := extension.Box.New(extension.BoxProps{PaddingX: 12, PaddingY: 8, Gap: 8}, campos...)
@@ -372,7 +372,7 @@ func (a *app) arquivadosVisiveis(ativo string) []*cartao {
 	}
 	f := strings.ToLower(a.filtro)
 	var visiveis []*cartao
-	fila := herdarGrupo(a.fila)
+	fila := herdarGrupo(a.filaAtual())
 	for _, c := range a.arquivados {
 		grupo := c.Grupo
 		for _, it := range fila {

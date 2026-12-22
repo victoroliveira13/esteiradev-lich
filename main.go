@@ -226,8 +226,11 @@ type app struct {
 	// tomado is the archived card the source stopped listing when the person
 	// tried to bring it back: someone took it or it left the queue.
 	tomado *cartao
+	// fila and grupos are the source's answer for the flow filaDe names: a
+	// fetch for one tab can land after the person opened another.
 	fila   []item
 	grupos []grupo
+	filaDe string
 	// ocultos are the demands the person took off the sidebar, by projeto|id.
 	ocultos          map[string]bool
 	verOcultos       bool
@@ -692,7 +695,7 @@ func (a *app) iniciar(ctx context.Context, id string) {
 		return
 	}
 	c := &cartao{Projeto: e.Projeto, ID: id}
-	for _, it := range herdarGrupo(a.fila) {
+	for _, it := range herdarGrupo(a.filaAtual()) {
 		if it.ID == id {
 			c.Titulo, c.Destaque, c.Grupo = it.Titulo, it.Destaque, it.Grupo
 		}
@@ -710,7 +713,7 @@ func (a *app) destaquesLivres() []string {
 		return nil
 	}
 	var ids []string
-	for _, it := range herdarGrupo(a.fila) {
+	for _, it := range herdarGrupo(a.filaAtual()) {
 		key := e.Projeto + "|" + it.ID
 		if it.Destaque && !a.ocultos["tirado:"+key] && a.cartao(key) == nil && !a.arquivado(key) && !a.demandaOculta(e.Projeto, it) && !a.grupoOculto(it.Grupo) {
 			ids = append(ids, it.ID)
@@ -1461,8 +1464,7 @@ func (a *app) buscarLento(ctx context.Context) {
 			case errGrupos != nil:
 				a.erro = fmt.Sprintf("%s: %v", esteira.Projeto, errGrupos)
 			default:
-				a.fila, a.grupos = fila, grupos
-				a.salvarFila()
+				a.receberFila(esteira.Projeto, fila, grupos)
 				for _, id := range a.destaquesLivres() {
 					a.iniciar(ctx, id)
 				}
@@ -1497,12 +1499,40 @@ func (a *app) buscarLento(ctx context.Context) {
 	}()
 }
 
+func (a *app) receberFila(projeto string, fila []item, grupos []grupo) {
+	a.fila, a.grupos, a.filaDe = fila, grupos, projeto
+	a.salvarFila()
+}
+
+// filaAtual and gruposAtuais are the open tab's: none while its own fetch
+// has not come back. A queue saved before filaDe existed names no flow and
+// stands until the first fetch.
+func (a *app) filaAtual() []item {
+	if !a.filaDaAba() {
+		return nil
+	}
+	return a.fila
+}
+
+func (a *app) gruposAtuais() []grupo {
+	if !a.filaDaAba() {
+		return nil
+	}
+	return a.grupos
+}
+
+func (a *app) filaDaAba() bool {
+	e := a.esteira()
+	return e != nil && (a.filaDe == "" || e.Projeto == a.filaDe)
+}
+
 // The last sidebar the source gave, so a board just opened shows it at once.
 func (a *app) salvarFila() {
 	raw, _ := json.Marshal(struct {
-		Fila   []item
-		Grupos []grupo
-	}{a.fila, a.grupos})
+		Projeto string
+		Fila    []item
+		Grupos  []grupo
+	}{a.filaDe, a.fila, a.grupos})
 	if err := os.WriteFile(filepath.Join(a.dataDir, "fila.json"), raw, 0o600); err != nil {
 		log.Printf("fila: %v", err)
 	}
@@ -1510,10 +1540,11 @@ func (a *app) salvarFila() {
 
 func (a *app) carregarFila() {
 	var salvo struct {
-		Fila   []item
-		Grupos []grupo
+		Projeto string
+		Fila    []item
+		Grupos  []grupo
 	}
 	if raw, err := os.ReadFile(filepath.Join(a.dataDir, "fila.json")); err == nil && json.Unmarshal(raw, &salvo) == nil {
-		a.fila, a.grupos = salvo.Fila, salvo.Grupos
+		a.fila, a.grupos, a.filaDe = salvo.Fila, salvo.Grupos, salvo.Projeto
 	}
 }
