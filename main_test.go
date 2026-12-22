@@ -781,3 +781,13 @@ func TestFilaDeOutraEsteiraNaoIniciaDestaque(t *testing.T) {
 		t.Fatalf("a aba log deveria iniciar LOG-1, iniciaria %v", ids)
 	}
 }
+
+// A bug's branch is a fix; any other demand's, a feat.
+func TestWorktreeDoBugEhFix(t *testing.T) {
+	if got := expandir("{tipo}/{id}", &cartao{ID: "LOG-1", Destaque: true}); got != "fix/LOG-1" {
+		t.Fatalf("bug: %q", got)
+	}
+	if got := expandir("{tipo}/{id}", &cartao{ID: "LOG-2"}); got != "feat/LOG-2" {
+		t.Fatalf("evolução: %q", got)
+	}
+}

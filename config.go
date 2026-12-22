@@ -174,7 +174,7 @@ func comando(ctx context.Context, env []string, s string) *exec.Cmd {
 
 // abrirFluxo opens the settings dialog on flow i, or on a new one for i < 0.
 func (a *app) abrirFluxo(ctx context.Context, i int) {
-	r := &rascunhoFluxo{indice: i, e: esteira{Worktree: "feat/{id}"}}
+	r := &rascunhoFluxo{indice: i, e: esteira{Worktree: "{tipo}/{id}"}}
 	if i >= 0 && i < len(a.cfg.Esteiras) {
 		r.e = a.cfg.Esteiras[i]
 		r.e.Etapas = nil

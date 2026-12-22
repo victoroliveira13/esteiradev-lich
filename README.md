@@ -52,7 +52,7 @@ se edita à mão. Exemplo com o YouTrack:
       "detalhe": "~/dev/esteira/exemplos/youtrack-detalhe.sh https://youtrack.exemplo.com",
       "encerrados": "~/dev/esteira/exemplos/youtrack-encerrados.sh https://youtrack.exemplo.com State Done",
       "origem": "YouTrack",
-      "worktree": "feat/{id}",
+      "worktree": "{tipo}/{id}",
       "etapas": [
         { "papel": "Planejador", "prompt": "Planeje o card {id} ({titulo}) ..." },
         { "papel": "Desenvolvedor", "prompt": "..." },
@@ -77,7 +77,7 @@ se edita à mão. Exemplo com o YouTrack:
   no `.esteira` depois de publicar a pergunta no card) e imprime os que ganharam comentário de outra pessoa desde então.
   Na lateral, o arquivado tem uma barra vermelha enquanto espera e verde quando respondido; ao voltar para a esteira,
   a etapa recebe o aviso para ler os comentários novos. `exemplos/youtrack-respostas.sh` faz isso no YouTrack.
-- `worktree` e `prompt` aceitam `{id}` e `{titulo}`.
+- `worktree` e `prompt` aceitam `{id}`, `{titulo}` e `{tipo}` (`fix` para o card destacado, que é bug; `feat` para os outros).
 - `papel`: o agente da etapa. As instruções e a memória dele ficam em `papeis/<papel>/` no mesmo diretório e se editam
   pelo lápis no cabeçalho da coluna.
 - `limite`: quantos cards a etapa roda ao mesmo tempo; os demais esperam a vez. Sem limite, `0`.

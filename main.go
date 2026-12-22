@@ -803,8 +803,14 @@ func ignorarStatusFile(ctx context.Context, path string) {
 	fmt.Fprintf(f, "\n%s*\n", statusFile)
 }
 
+// expandir fills {id}, {titulo} and {tipo}: fix for a highlighted demand,
+// which is a bug, feat for any other.
 func expandir(tpl string, c *cartao) string {
-	return strings.NewReplacer("{id}", c.ID, "{titulo}", c.Titulo).Replace(tpl)
+	tipo := "feat"
+	if c.Destaque {
+		tipo = "fix"
+	}
+	return strings.NewReplacer("{id}", c.ID, "{titulo}", c.Titulo, "{tipo}", tipo).Replace(tpl)
 }
 
 // entrar puts a card in a stage: it runs right away if the stage has room,

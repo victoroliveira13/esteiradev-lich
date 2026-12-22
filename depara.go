@@ -241,7 +241,7 @@ func (a *app) salvarDePara() error {
 		case l.yt.Projeto == "":
 			continue
 		case e == nil:
-			nova := esteira{Projeto: l.projeto, Worktree: "feat/{id}"}
+			nova := esteira{Projeto: l.projeto, Worktree: "{tipo}/{id}"}
 			if o := a.esteiraDe(l.copiarDe); o != nil {
 				nova.Worktree, nova.Base, nova.Remoto, nova.IniciarDestaque = o.Worktree, o.Base, o.Remoto, o.IniciarDestaque
 				nova.TratarRevisao, nova.GhUsuario = o.TratarRevisao, o.GhUsuario
