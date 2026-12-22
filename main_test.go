@@ -791,3 +791,24 @@ func TestWorktreeDoBugEhFix(t *testing.T) {
 		t.Fatalf("evolução: %q", got)
 	}
 }
+
+// A card that has a worktree goes on in its branch in every stage, even when
+// the flow would name a new one differently now: a bug started as feat/ before
+// {tipo} stays feat/.
+func TestCardComWorktreeSegueNaBranchDele(t *testing.T) {
+	dir := t.TempDir()
+	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"commit", "-q", "--allow-empty", "-m", "um"}, {"switch", "-q", "-c", "feat/CDOC-1"}} {
+		if out, err := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	e := &esteira{Worktree: "{tipo}/{id}"}
+	c := &cartao{ID: "CDOC-1", Destaque: true, Path: dir}
+	if got := worktreeDoCartao(context.Background(), e, c); got != "feat/CDOC-1" {
+		t.Fatalf("worktree = %q", got)
+	}
+	c.Path = ""
+	if got := worktreeDoCartao(context.Background(), e, c); got != "fix/CDOC-1" {
+		t.Fatalf("card novo: %q", got)
+	}
+}

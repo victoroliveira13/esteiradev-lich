@@ -803,6 +803,18 @@ func ignorarStatusFile(ctx context.Context, path string) {
 	fmt.Fprintf(f, "\n%s*\n", statusFile)
 }
 
+// worktreeDoCartao is the branch the card's stages work in: the one its
+// worktree is on, else the flow's pattern for it.
+func worktreeDoCartao(ctx context.Context, e *esteira, c *cartao) string {
+	if c.Path != "" {
+		out, err := exec.CommandContext(ctx, "git", "-C", c.Path, "branch", "--show-current").Output()
+		if b := strings.TrimSpace(string(out)); err == nil && b != "" {
+			return b
+		}
+	}
+	return expandir(e.Worktree, c)
+}
+
 // expandir fills {id}, {titulo} and {tipo}: fix for a highlighted demand,
 // which is a bug, feat for any other.
 func expandir(tpl string, c *cartao) string {
@@ -920,7 +932,7 @@ func (a *app) despachar(ctx context.Context, c *cartao, e *esteira) {
 	// The last stage's session would otherwise stand for this one until the
 	// new one opens, and its "done" would end this stage.
 	c.ExecutorID, c.abrindo, c.viva = "", true, true
-	params := extension.OpenSessionParams{Project: c.Projeto, Worktree: expandir(e.Worktree, c), Provider: "claude", Prompt: prompt}
+	params := extension.OpenSessionParams{Project: c.Projeto, Worktree: worktreeDoCartao(ctx, e, c), Provider: "claude", Prompt: prompt}
 	etapa, temWorktree := c.Etapa, c.Path != ""
 	go func() {
 		var aberta extension.OpenedSession
