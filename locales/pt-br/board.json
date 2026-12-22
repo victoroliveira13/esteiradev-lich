@@ -187,5 +187,12 @@
     },
     "loading": "Espere carregar os campos do YouTrack",
     "hasCards": "{project} ainda tem cards: tire-os da esteira antes de desligar o projeto"
+  },
+  "oneScreen": {
+    "all": "Todos os projetos",
+    "option": "Todos os projetos numa tela só",
+    "note": "Um quadro só: cada coluna junta a mesma etapa de todos os projetos, e a fila de todos fica na lateral.",
+    "hideEmpty": "Esconder projetos sem demandas",
+    "hideEmptyNote": "Na lateral, some o projeto sem nada a fazer e sem arquivados."
   }
 }

@@ -126,6 +126,12 @@ func (e *esteira) remoto() string {
 
 type config struct {
 	Esteiras []esteira `json:"esteiras"`
+	// UmaTela draws every flow on one screen, a lane each, instead of a tab
+	// each.
+	UmaTela bool `json:"umaTela,omitempty"`
+	// OcultarVazios leaves out of the one screen's sidebar a project with no
+	// demand to start and none archived.
+	OcultarVazios bool `json:"ocultarVazios,omitempty"`
 }
 
 type item struct {
@@ -226,11 +232,12 @@ type app struct {
 	// tomado is the archived card the source stopped listing when the person
 	// tried to bring it back: someone took it or it left the queue.
 	tomado *cartao
-	// fila and grupos are the source's answer for the flow filaDe names: a
-	// fetch for one tab can land after the person opened another.
+	// filas is each flow's last answer from its source, by project: a fetch
+	// for one tab can land after the person opened another. fila and grupos
+	// are a queue saved before that, which names no flow.
+	filas  map[string]filaDaFonte
 	fila   []item
 	grupos []grupo
-	filaDe string
 	// ocultos are the demands the person took off the sidebar, by projeto|id.
 	ocultos          map[string]bool
 	verOcultos       bool
@@ -359,6 +366,10 @@ func (a *app) esteiraDe(projeto string) *esteira {
 }
 
 func (a *app) onEvent(ctx context.Context, e extension.EventData) {
+	e = a.daFaixa(e)
+	if a.cfg.UmaTela {
+		e = semMarca(e)
+	}
 	if a.onRevisao(ctx, e) || a.onCard(ctx, e) || a.onEtapa(e) || a.onFluxo(ctx, e) || a.onDePara(ctx, e) {
 		return
 	}
@@ -367,7 +378,11 @@ func (a *app) onEvent(ctx context.Context, e extension.EventData) {
 	case e.Handler == onRefresh:
 		a.atualizar(ctx)
 	case e.Handler == onCloseDone:
-		a.encerrarConcluidos(ctx)
+		if a.cfg.UmaTela {
+			a.emCadaEsteira(func(int) { a.encerrarConcluidos(ctx) })
+		} else {
+			a.encerrarConcluidos(ctx)
+		}
 		a.atualizar(ctx)
 	case e.Handler == onFilter:
 		a.filtro = e.Text
@@ -403,6 +418,9 @@ func (a *app) onEvent(ctx context.Context, e extension.EventData) {
 	case strings.HasPrefix(h, onMove):
 		destino, _ := strconv.Atoi(strings.TrimPrefix(h, onMove))
 		if c := a.cartao(e.Key); c != nil {
+			if a.cfg.UmaTela {
+				destino = a.destinoUnico(c, destino)
+			}
 			a.mover(ctx, c, destino)
 			// Dropped at a place in the column's queue: it waits there.
 			if c.Pendente {
@@ -631,6 +649,7 @@ func (a *app) atualizar(ctx context.Context) {
 		a.erro = a.t("noConfig", i18n.Args{"path": filepath.Join(a.dataDir, "config.json"), "error": err.Error()})
 		return
 	}
+	a.migrarPapeis()
 	sessoes, err := a.conn.Sessions(ctx)
 	if err != nil {
 		a.erro = err.Error()
@@ -664,7 +683,11 @@ func (a *app) atualizar(ctx context.Context) {
 			a.onStatus(ctx, extension.SessionStatusData{ID: s.ID, State: s.State, Detail: s.Detail})
 		}
 	}
-	a.buscarLento(ctx)
+	if a.cfg.UmaTela {
+		a.buscarTodas(ctx)
+	} else {
+		a.buscarLento(ctx)
+	}
 	// A bot that was missing or busy before may be free now.
 	if e := a.esteira(); e != nil {
 		for i := range e.Etapas {
@@ -887,7 +910,7 @@ func (a *app) despachar(ctx context.Context, c *cartao, e *esteira) {
 		c.Aguardando, c.Motivo = true, a.t("gate.release")
 		return
 	}
-	casa, err := a.prepararPapel(et.Papel)
+	casa, err := a.prepararPapelDe(e.Projeto, et.Papel)
 	if err != nil {
 		c.Aguardando, c.Motivo = true, err.Error()
 		return
@@ -1483,9 +1506,11 @@ func (a *app) buscarLento(ctx context.Context) {
 				a.erro = fmt.Sprintf("%s: %v", esteira.Projeto, errGrupos)
 			default:
 				a.receberFila(esteira.Projeto, fila, grupos)
-				for _, id := range a.destaquesLivres() {
-					a.iniciar(ctx, id)
-				}
+				a.naEsteira(esteira.Projeto, func() {
+					for _, id := range a.destaquesLivres() {
+						a.iniciar(ctx, id)
+					}
+				})
 				for _, c := range a.semSessao() {
 					a.despachar(ctx, c, a.esteiraDe(c.Projeto))
 				}
@@ -1517,40 +1542,43 @@ func (a *app) buscarLento(ctx context.Context) {
 	}()
 }
 
+type filaDaFonte struct {
+	Fila   []item
+	Grupos []grupo
+}
+
 func (a *app) receberFila(projeto string, fila []item, grupos []grupo) {
-	a.fila, a.grupos, a.filaDe = fila, grupos, projeto
+	if a.filas == nil {
+		a.filas = map[string]filaDaFonte{}
+	}
+	a.filas[projeto] = filaDaFonte{fila, grupos}
 	a.salvarFila()
 }
 
-// filaAtual and gruposAtuais are the open tab's: none while its own fetch
-// has not come back. A queue saved before filaDe existed names no flow and
-// stands until the first fetch.
+// filaAtual and gruposAtuais are the open flow's: none while its own fetch
+// has not come back, unless a queue saved before filas existed stands in.
 func (a *app) filaAtual() []item {
-	if !a.filaDaAba() {
-		return nil
-	}
-	return a.fila
+	return a.filaDaAba().Fila
 }
 
 func (a *app) gruposAtuais() []grupo {
-	if !a.filaDaAba() {
-		return nil
-	}
-	return a.grupos
+	return a.filaDaAba().Grupos
 }
 
-func (a *app) filaDaAba() bool {
+func (a *app) filaDaAba() filaDaFonte {
 	e := a.esteira()
-	return e != nil && (a.filaDe == "" || e.Projeto == a.filaDe)
+	if e == nil {
+		return filaDaFonte{}
+	}
+	if f, ok := a.filas[e.Projeto]; ok {
+		return f
+	}
+	return filaDaFonte{a.fila, a.grupos}
 }
 
-// The last sidebar the source gave, so a board just opened shows it at once.
+// The last sidebar each source gave, so a board just opened shows it at once.
 func (a *app) salvarFila() {
-	raw, _ := json.Marshal(struct {
-		Projeto string
-		Fila    []item
-		Grupos  []grupo
-	}{a.filaDe, a.fila, a.grupos})
+	raw, _ := json.Marshal(struct{ Filas map[string]filaDaFonte }{a.filas})
 	if err := os.WriteFile(filepath.Join(a.dataDir, "fila.json"), raw, 0o600); err != nil {
 		log.Printf("fila: %v", err)
 	}
@@ -1558,11 +1586,11 @@ func (a *app) salvarFila() {
 
 func (a *app) carregarFila() {
 	var salvo struct {
-		Projeto string
-		Fila    []item
-		Grupos  []grupo
+		Filas  map[string]filaDaFonte
+		Fila   []item
+		Grupos []grupo
 	}
 	if raw, err := os.ReadFile(filepath.Join(a.dataDir, "fila.json")); err == nil && json.Unmarshal(raw, &salvo) == nil {
-		a.fila, a.grupos, a.filaDe = salvo.Fila, salvo.Grupos, salvo.Projeto
+		a.filas, a.fila, a.grupos = salvo.Filas, salvo.Fila, salvo.Grupos
 	}
 }

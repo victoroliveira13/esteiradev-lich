@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"image"
 	pngenc "image/png"
 	"os"
@@ -792,6 +793,87 @@ func TestWorktreeDoBugEhFix(t *testing.T) {
 	}
 }
 
+// Each project keeps its own instructions for a role of the same name.
+func TestPapelEhDoProjeto(t *testing.T) {
+	a := &app{dataDir: t.TempDir(), cfg: config{Esteiras: []esteira{
+		{Projeto: "log", Etapas: []etapa{{Papel: "Dev"}}},
+		{Projeto: "agro", Etapas: []etapa{{Papel: "Dev"}}},
+	}}}
+	a.edicao = &edicao{etapa: 0, limite: "0", papel: "Dev", instrucoes: "do log"}
+	if err := a.salvarEtapa(); err != nil {
+		t.Fatal(err)
+	}
+	a.ativa = 1
+	if instr, _ := a.lerPapel("Dev"); instr != "" {
+		t.Fatalf("o agro leu o Dev do log: %q", instr)
+	}
+	a.edicao = &edicao{etapa: 0, limite: "0", papel: "Dev", instrucoes: "do agro"}
+	if err := a.salvarEtapa(); err != nil {
+		t.Fatal(err)
+	}
+	a.ativa = 0
+	if instr, _ := a.lerPapel("Dev"); instr != "do log" {
+		t.Fatalf("o Dev do log virou %q", instr)
+	}
+	if casa, _ := a.prepararPapelDe("agro", "Dev"); !strings.Contains(casa, "agro") {
+		t.Fatalf("a etapa do agro abriria em %q", casa)
+	}
+}
+
+// Roles saved before they were per project go to every project once.
+func TestPapeisAntigosVaoParaCadaProjeto(t *testing.T) {
+	a := &app{dataDir: t.TempDir(), cfg: config{Esteiras: []esteira{{Projeto: "log"}, {Projeto: "agro"}}}}
+	antigo := filepath.Join(a.dataDir, "papeis", "dev")
+	os.MkdirAll(antigo, 0o755)
+	os.WriteFile(filepath.Join(antigo, arquivoInstrucoes), []byte("dev"), 0o644)
+	os.WriteFile(filepath.Join(antigo, arquivoMemoria), []byte("lembra"), 0o644)
+	a.migrarPapeis()
+	for _, p := range []string{"log", "agro"} {
+		i, err := os.ReadFile(filepath.Join(a.casaDoPapelDe(p, "dev"), arquivoInstrucoes))
+		m, _ := os.ReadFile(filepath.Join(a.casaDoPapelDe(p, "dev"), arquivoMemoria))
+		if err != nil || string(i) != "dev" || string(m) != "lembra" {
+			t.Fatalf("%s: %q %q %v", p, i, m, err)
+		}
+	}
+	os.WriteFile(filepath.Join(a.casaDoPapelDe("log", "dev"), arquivoInstrucoes), []byte("editado"), 0o644)
+	a.migrarPapeis()
+	if i, _ := os.ReadFile(filepath.Join(a.casaDoPapelDe("log", "dev"), arquivoInstrucoes)); string(i) != "editado" {
+		t.Fatalf("a migração sobrescreveu o papel do projeto: %q", i)
+	}
+}
+
+// In the one-screen view each project's lane answers for its own project: its
+// handlers and keys carry the lane, and an event from it opens that flow.
+func TestFaixaLevaOEventoParaOProjetoDela(t *testing.T) {
+	a := &app{cfg: config{Esteiras: []esteira{{Projeto: "log"}, {Projeto: "agro"}, {Projeto: "cdoc"}}}}
+	no := extension.Box.New(extension.BoxProps{},
+		extension.Button.New(extension.ButtonProps{Text: "ir", OnPress: "start:AGRO-1"}),
+		extension.SortableList.New(extension.SortableListProps{Group: "board", OnMove: "move:0"}).WithKey("etapa-0"))
+	raw, _ := json.Marshal(escopo(no, 1))
+	for _, quer := range []string{`"onPress":"@1/start:AGRO-1"`, `"onMove":"@1/move:0"`, `"group":"@1/board"`, `"key":"@1/etapa-0"`, `"text":"ir"`} {
+		if !strings.Contains(string(raw), quer) {
+			t.Fatalf("sem %s em %s", quer, raw)
+		}
+	}
+	ev := a.daFaixa(extension.EventData{Handler: "@1/start:AGRO-1"})
+	if ev.Handler != "start:AGRO-1" || a.ativa != 1 {
+		t.Fatalf("evento %q na esteira %d", ev.Handler, a.ativa)
+	}
+	if ev := a.daFaixa(extension.EventData{Handler: "refresh"}); ev.Handler != "refresh" || a.ativa != 1 {
+		t.Fatalf("evento sem faixa mudou: %q %d", ev.Handler, a.ativa)
+	}
+}
+
+// A fetch answers in its own flow, whatever tab is open when it lands.
+func TestNaEsteiraVoltaParaAAbaAberta(t *testing.T) {
+	a := &app{cfg: config{Esteiras: []esteira{{Projeto: "log"}, {Projeto: "cdoc"}}}, ativa: 1}
+	visto := ""
+	a.naEsteira("log", func() { visto = a.esteira().Projeto })
+	if visto != "log" || a.ativa != 1 {
+		t.Fatalf("rodou em %q e deixou a aba %d", visto, a.ativa)
+	}
+}
+
 // A card that has a worktree goes on in its branch in every stage, even when
 // the flow would name a new one differently now: a bug started as feat/ before
 // {tipo} stays feat/.
@@ -810,5 +892,41 @@ func TestCardComWorktreeSegueNaBranchDele(t *testing.T) {
 	c.Path = ""
 	if got := worktreeDoCartao(context.Background(), e, c); got != "fix/CDOC-1" {
 		t.Fatalf("card novo: %q", got)
+	}
+}
+
+// On the one board a column is every flow's stage of that position: a drop
+// past a shorter flow's last stage is its done.
+func TestQuadroUnicoMoveParaAEtapaDoProjetoDoCard(t *testing.T) {
+	a := &app{cfg: config{UmaTela: true, Esteiras: []esteira{
+		{Projeto: "log", Etapas: []etapa{{Papel: "P"}, {Papel: "D"}, {Papel: "Q"}, {Papel: "E"}}},
+		{Projeto: "agro", Etapas: []etapa{{Papel: "P"}, {Papel: "D"}}},
+	}}}
+	curto, longo := &cartao{Projeto: "agro"}, &cartao{Projeto: "log"}
+	for _, caso := range []struct {
+		c          *cartao
+		j, destino int
+	}{{curto, 1, 1}, {curto, 2, 2}, {curto, 4, 2}, {longo, 2, 2}, {longo, 4, 4}} {
+		if got := a.destinoUnico(caso.c, caso.j); got != caso.destino {
+			t.Errorf("%s na coluna %d: etapa %d, queria %d", caso.c.Projeto, caso.j, got, caso.destino)
+		}
+	}
+	ev := semMarca(extension.EventData{Key: "@1/agro|AGRO-1", Order: []string{"@0/log|LOG-1", "@1/agro|AGRO-1"}})
+	if ev.Key != "agro|AGRO-1" || ev.Order[0] != "log|LOG-1" {
+		t.Fatalf("chaves com marca: %q %v", ev.Key, ev.Order)
+	}
+}
+
+// With ocultarVazios, the sidebar leaves out a project with nothing to start
+// and nothing archived.
+func TestLateralEscondeProjetoVazio(t *testing.T) {
+	a := &app{}
+	vazio, comDemanda, comArquivado := conteudoLateral{}, conteudoLateral{itens: 1}, conteudoLateral{arquivados: 1}
+	if !a.mostrarSecao(vazio) {
+		t.Fatal("sem a opção, o projeto vazio some")
+	}
+	a.cfg.OcultarVazios = true
+	if a.mostrarSecao(vazio) || !a.mostrarSecao(comDemanda) || !a.mostrarSecao(comArquivado) {
+		t.Fatal("com a opção, só o projeto vazio some")
 	}
 }

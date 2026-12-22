@@ -187,5 +187,12 @@
     },
     "loading": "Wait for the YouTrack fields to load",
     "hasCards": "{project} still has cards: take them off the board before unpairing it"
+  },
+  "oneScreen": {
+    "all": "All projects",
+    "option": "Every project on one screen",
+    "note": "One board: each column holds the same stage of every project, and every queue is in the sidebar.",
+    "hideEmpty": "Hide projects with no demands",
+    "hideEmptyNote": "The sidebar leaves out a project with nothing to do and nothing archived."
   }
 }

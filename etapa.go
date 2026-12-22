@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -45,8 +46,82 @@ type edicao struct {
 	memoria    string
 }
 
+// casaDoPapel is the role's folder in the open flow's project: each project
+// keeps its own instructions and memory for a role of the same name.
 func (a *app) casaDoPapel(papel string) string {
-	return filepath.Join(a.dataDir, "papeis", slug(papel))
+	projeto := ""
+	if e := a.esteira(); e != nil {
+		projeto = e.Projeto
+	}
+	return a.casaDoPapelDe(projeto, papel)
+}
+
+func (a *app) casaDoPapelDe(projeto, papel string) string {
+	return filepath.Join(a.dirPapeis(projeto), slug(papel))
+}
+
+func (a *app) dirPapeis(projeto string) string {
+	return filepath.Join(a.dataDir, "papeis", slug(projeto))
+}
+
+// migrarPapeis gives each project without a roles folder a copy of the roles
+// saved before they were per project, straight under papeis/.
+func (a *app) migrarPapeis() {
+	raiz := filepath.Join(a.dataDir, "papeis")
+	entradas, _ := os.ReadDir(raiz)
+	var antigos []string
+	for _, e := range entradas {
+		if _, err := os.Stat(filepath.Join(raiz, e.Name(), arquivoInstrucoes)); e.IsDir() && err == nil {
+			antigos = append(antigos, e.Name())
+		}
+	}
+	if len(antigos) == 0 {
+		return
+	}
+	for _, e := range a.cfg.Esteiras {
+		if _, err := os.Stat(a.dirPapeis(e.Projeto)); !errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		for _, papel := range antigos {
+			if err := copiarPapel(filepath.Join(raiz, papel), filepath.Join(a.dirPapeis(e.Projeto), papel)); err != nil {
+				log.Printf("papeis %s: %v", e.Projeto, err)
+			}
+		}
+	}
+}
+
+// copiarPapeis gives projeto the roles of modelo it has not got yet.
+func (a *app) copiarPapeis(modelo, projeto string) error {
+	entradas, _ := os.ReadDir(a.dirPapeis(modelo))
+	for _, e := range entradas {
+		destino := filepath.Join(a.dirPapeis(projeto), e.Name())
+		if _, err := os.Stat(destino); !e.IsDir() || !errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err := copiarPapel(filepath.Join(a.dirPapeis(modelo), e.Name()), destino); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func copiarPapel(de, para string) error {
+	if err := os.MkdirAll(para, 0o755); err != nil {
+		return err
+	}
+	for _, nome := range []string{arquivoInstrucoes, arquivoMemoria} {
+		raw, err := os.ReadFile(filepath.Join(de, nome))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(para, nome), raw, 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (a *app) lerPapel(papel string) (instrucoes, memoria string) {
@@ -56,9 +131,14 @@ func (a *app) lerPapel(papel string) (instrucoes, memoria string) {
 	return string(i), string(m)
 }
 
-// papeis lists the roles saved so far, by the name of their folder.
+// papeis lists the open project's roles saved so far, by the name of their
+// folder.
 func (a *app) papeis() []string {
-	entradas, _ := os.ReadDir(filepath.Join(a.dataDir, "papeis"))
+	projeto := ""
+	if e := a.esteira(); e != nil {
+		projeto = e.Projeto
+	}
+	entradas, _ := os.ReadDir(a.dirPapeis(projeto))
 	var nomes []string
 	for _, e := range entradas {
 		if e.IsDir() {
@@ -72,7 +152,15 @@ func (a *app) papeis() []string {
 // prepararPapel is the role's folder, with its memory file in place for the
 // session to add to; a role with no instructions is refused.
 func (a *app) prepararPapel(papel string) (string, error) {
-	casa := a.casaDoPapel(papel)
+	projeto := ""
+	if e := a.esteira(); e != nil {
+		projeto = e.Projeto
+	}
+	return a.prepararPapelDe(projeto, papel)
+}
+
+func (a *app) prepararPapelDe(projeto, papel string) (string, error) {
+	casa := a.casaDoPapelDe(projeto, papel)
 	instrucoes, err := os.ReadFile(filepath.Join(casa, arquivoInstrucoes))
 	if err != nil || strings.TrimSpace(string(instrucoes)) == "" {
 		return "", errors.New(a.t("card.noRole", i18n.Args{"role": papel}))

@@ -37,7 +37,10 @@ linha por projeto aberto no lich, com o projeto do YouTrack de onde vêm as dema
 etapas. Os campos da fila (estado, a fazer, concluído, responsável, grupo, destaque) vêm do projeto do YouTrack, já
 escolhidos; o ícone de ajustes da linha troca o agrupamento e o destaque. O token fica em `segredos.json` (permissão
 0600), fora do `config.json`; sem ele, os scripts usam o `YOUTRACK_TOKEN` do ambiente do lich. Com mais de uma esteira,
-o cabeçalho mostra uma aba por projeto. Requer `sh`, `curl` e `jq` (Linux e macOS).
+o cabeçalho mostra uma aba por projeto; marque **Todos os projetos numa tela só** em Projetos
+(`"umaTela": true` no `config.json`) para um quadro só: cada coluna junta a mesma etapa de todos os projetos, a fila de
+todos fica na lateral e o lápis da coluna pergunta de qual projeto é a etapa a editar. Com o quadro único, **Esconder projetos sem
+demandas** (`"ocultarVazios": true`) tira da lateral o projeto sem nada a fazer e sem arquivados. Requer `sh`, `curl` e `jq` (Linux e macOS).
 
 A tela grava o `config.json` no diretório de dados da extensão (`~/.config/lich/extension-data/esteira/`), que também
 se edita à mão. Exemplo com o YouTrack:
@@ -78,8 +81,9 @@ se edita à mão. Exemplo com o YouTrack:
   Na lateral, o arquivado tem uma barra vermelha enquanto espera e verde quando respondido; ao voltar para a esteira,
   a etapa recebe o aviso para ler os comentários novos. `exemplos/youtrack-respostas.sh` faz isso no YouTrack.
 - `worktree` e `prompt` aceitam `{id}`, `{titulo}` e `{tipo}` (`fix` para o card destacado, que é bug; `feat` para os outros).
-- `papel`: o agente da etapa. As instruções e a memória dele ficam em `papeis/<papel>/` no mesmo diretório e se editam
-  pelo lápis no cabeçalho da coluna.
+- `papel`: o agente da etapa. As instruções e a memória dele ficam em `papeis/<projeto>/<papel>/` no mesmo diretório,
+  uma cópia por projeto, e se editam pelo lápis no cabeçalho da coluna. A esteira copiada de outra em **Projetos** nasce
+  com os papéis dela.
 - `limite`: quantos cards a etapa roda ao mesmo tempo; os demais esperam a vez. Sem limite, `0`.
 - `revisao`: a etapa só conclui depois que você aprova o rascunho dela no quadro. `liberar`: a etapa só começa quando
   você libera o card (para o que age fora da máquina: commit, push, PR).

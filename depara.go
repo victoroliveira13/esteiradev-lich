@@ -13,16 +13,18 @@ import (
 )
 
 const (
-	onDeParaOpen  extension.Handler = "deParaOpen"
-	onDeParaClose extension.Handler = "deParaClose"
-	onDeParaSave  extension.Handler = "deParaSave"
-	onDeParaConn  extension.Handler = "deParaConnect"
-	onDeParaURL   extension.Handler = "deParaURL"
-	onDeParaToken extension.Handler = "deParaToken"
-	onDeParaRe    extension.Handler = "deParaReconnect"
-	onDeParaYT                      = "deParaYT:"
-	onDeParaCopy                    = "deParaCopy:"
-	onDeParaMore                    = "deParaMore:"
+	onDeParaOpen    extension.Handler = "deParaOpen"
+	onDeParaClose   extension.Handler = "deParaClose"
+	onDeParaSave    extension.Handler = "deParaSave"
+	onDeParaConn    extension.Handler = "deParaConnect"
+	onDeParaURL     extension.Handler = "deParaURL"
+	onDeParaToken   extension.Handler = "deParaToken"
+	onDeParaRe      extension.Handler = "deParaReconnect"
+	onDeParaUmaTela extension.Handler = "deParaOneScreen"
+	onDeParaVazios  extension.Handler = "deParaHideEmpty"
+	onDeParaYT                        = "deParaYT:"
+	onDeParaCopy                      = "deParaCopy:"
+	onDeParaMore                      = "deParaMore:"
 )
 
 // dePara is the settings screen: every lich project beside the YouTrack
@@ -33,6 +35,8 @@ type dePara struct {
 	conectado  string
 	conectando bool
 	ytProjetos []projetoYT
+	umaTela    bool
+	vazios     bool
 }
 
 // linhaPar is a lich project and its flow; indice -1 is a project with no
@@ -46,7 +50,7 @@ type linhaPar struct {
 }
 
 func (a *app) abrirDePara(ctx context.Context) {
-	d := &dePara{}
+	d := &dePara{umaTela: a.cfg.UmaTela, vazios: a.cfg.OcultarVazios}
 	for u, t := range a.lerSegredos() {
 		d.url, d.token = u, t
 	}
@@ -204,6 +208,10 @@ func (a *app) onDePara(ctx context.Context, ev extension.EventData) bool {
 			a.depara = nil
 			a.abrirFluxo(ctx, d.linhas[i].indice)
 		}
+	case ev.Handler == onDeParaUmaTela:
+		d.umaTela = ev.Checked
+	case ev.Handler == onDeParaVazios:
+		d.vazios = ev.Checked
 	case ev.Handler == onDeParaSave:
 		if err := a.salvarDePara(); err != nil {
 			a.erro = err.Error()
@@ -257,6 +265,9 @@ func (a *app) salvarDePara() error {
 		if len(e.Etapas) == 0 {
 			if o := a.esteiraDe(l.copiarDe); o != nil {
 				e.Etapas = slices.Clone(o.Etapas)
+				if err := a.copiarPapeis(o.Projeto, e.Projeto); err != nil {
+					return err
+				}
 			}
 		}
 	}
@@ -276,6 +287,7 @@ func (a *app) salvarDePara() error {
 	if a.ativa >= len(a.cfg.Esteiras) {
 		a.ativa = 0
 	}
+	a.cfg.UmaTela, a.cfg.OcultarVazios = d.umaTela, d.vazios
 	return a.gravar()
 }
 
@@ -372,6 +384,10 @@ func (a *app) dialogoDePara() extension.Node {
 			extension.Box.New(extension.BoxProps{Grow: 1}, yt),
 			extension.Box.New(extension.BoxProps{Grow: 1}, etapas),
 			mais))
+	}
+	corpo = append(corpo, extension.CheckRow.New(extension.CheckRowProps{Checked: d.umaTela, Label: a.t("oneScreen.option"), Note: a.t("oneScreen.note"), OnChange: onDeParaUmaTela}))
+	if d.umaTela {
+		corpo = append(corpo, extension.CheckRow.New(extension.CheckRowProps{Checked: d.vazios, Label: a.t("oneScreen.hideEmpty"), Note: a.t("oneScreen.hideEmptyNote"), OnChange: onDeParaVazios}))
 	}
 	return extension.Dialog.New(extension.DialogProps{
 		Open: true, Title: a.t("depara.title"), Description: a.t("depara.description"), MaxWidth: 760, Top: 24, OnClose: onDeParaClose,

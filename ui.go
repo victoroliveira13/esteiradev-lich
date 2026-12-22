@@ -27,15 +27,15 @@ func (a *app) render() {
 }
 
 func (a *app) tela() extension.Node {
-	partes := []extension.Node{a.topo(), extension.Separator.New(extension.NoProps{})}
-	if faixa, ok := a.faixaEspera(); ok {
-		partes = append(partes, faixa)
+	lado, principal := a.lateral(), a.quadro()
+	if a.cfg.UmaTela {
+		lado = a.lateralUnica()
+		principal = a.quadroUnico()
 	}
-	principal := extension.Box.New(extension.BoxProps{Grow: 1}, append(partes, a.colunas())...)
 	if a.aberto != nil {
 		principal = a.telaCard()
 	}
-	filhos := []extension.Node{a.lateral(), extension.VerticalRule.New(extension.NoProps{}), principal}
+	filhos := []extension.Node{lado, extension.VerticalRule.New(extension.NoProps{}), principal}
 	if a.edicao != nil {
 		filhos = append(filhos, a.dialogoEtapa())
 	}
@@ -51,12 +51,23 @@ func (a *app) tela() extension.Node {
 	return extension.Box.New(extension.BoxProps{Direction: extension.DirectionRow, Grow: 1}, filhos...)
 }
 
+// quadro is the open flow's board, the tab's whole screen but the sidebar.
+func (a *app) quadro() extension.Node {
+	partes := []extension.Node{a.topo(), extension.Separator.New(extension.NoProps{})}
+	if faixa, ok := a.faixaEspera(); ok {
+		partes = append(partes, faixa)
+	}
+	return extension.Box.New(extension.BoxProps{Grow: 1}, append(partes, a.colunas())...)
+}
+
 func (a *app) topo() extension.Node {
 	filhos := []extension.Node{
 		extension.Glyph.New(extension.GlyphProps{Name: "kanban", Size: 16, Color: corApagada}),
 		extension.Label.New(extension.LabelProps{Text: a.t("title"), Weight: extension.FontSemibold}),
 	}
 	switch {
+	case a.cfg.UmaTela:
+		filhos = append(filhos, extension.Label.New(extension.LabelProps{Text: a.t("oneScreen.all"), Color: corApagada}))
 	case len(a.cfg.Esteiras) > 1:
 		for i, e := range a.cfg.Esteiras {
 			filhos = append(filhos, extension.Chip.New(extension.ChipProps{Label: e.Projeto, On: i == a.ativa, OnPress: extension.Handler(onProject + strconv.Itoa(i))}))
@@ -64,7 +75,9 @@ func (a *app) topo() extension.Node {
 	case a.esteira() != nil:
 		filhos = append(filhos, extension.Label.New(extension.LabelProps{Text: a.esteira().Projeto, Color: corApagada}))
 	}
-	filhos = append(filhos, a.resumo()...)
+	if !a.cfg.UmaTela {
+		filhos = append(filhos, a.resumo()...)
+	}
 	filhos = append(filhos,
 		extension.Box.New(extension.BoxProps{Grow: 1}),
 		extension.IconAction.New(extension.IconActionProps{Icon: "settings", Label: a.t("depara.title"), OnPress: onDeParaOpen}),
@@ -81,6 +94,39 @@ func (a *app) topo() extension.Node {
 
 // lateral is the source's demands not started yet.
 func (a *app) lateral() extension.Node {
+	l := a.listaLateral()
+	cabecalho := extension.Box.New(extension.BoxProps{Direction: extension.DirectionRow, Gap: 8, PaddingX: 16, Height: 48, Align: extension.AlignCenter},
+		extension.Label.New(extension.LabelProps{Text: a.t("sidebar.title"), Weight: extension.FontSemibold}),
+		extension.Label.New(extension.LabelProps{Text: strconv.Itoa(l.itens), Size: 12, Color: corApagada}),
+		extension.Box.New(extension.BoxProps{Grow: 1}),
+		a.botaoOcultos(l.ocultos),
+	)
+	campos := []extension.Node{a.campoFiltro()}
+	// Built from every demand, so a hidden group stays in the menu to show again.
+	if len(l.opcoes) > 0 {
+		campos = append(campos, a.menuDeGrupo(l.opcoes, l.ativo))
+	}
+	filtro := extension.Box.New(extension.BoxProps{PaddingX: 12, PaddingY: 8, Gap: 8}, campos...)
+	return extension.Box.New(extension.BoxProps{Width: larguraLado},
+		cabecalho, extension.Separator.New(extension.NoProps{}), filtro,
+		extension.Scroll.New(extension.ScrollProps{}, extension.Box.New(extension.BoxProps{PaddingX: 8, PaddingY: 4, Gap: 2}, l.nos...)),
+	)
+}
+
+func (a *app) campoFiltro() extension.Node {
+	return extension.Input.New(extension.InputProps{Value: a.filtro, Placeholder: a.t("sidebar.filter"), Leading: "search", Clearable: true, Height: 32, OnChange: onFilter})
+}
+
+// conteudoLateral is the open flow's part of the sidebar: its rows, how many
+// demands they show and hide, and the groups its menu offers.
+type conteudoLateral struct {
+	nos                        []extension.Node
+	itens, ocultos, arquivados int
+	opcoes                     []grupo
+	ativo                      string
+}
+
+func (a *app) listaLateral() conteudoLateral {
 	var livres, comOcultas []item
 	nOcultos := 0
 	e := a.esteira()
@@ -141,25 +187,11 @@ func (a *app) lateral() extension.Node {
 			}
 		}
 	}
-	if arq := a.listaArquivados(ativo); len(arq) > 0 {
+	arq := a.listaArquivados(ativo)
+	if len(arq) > 0 {
 		lista = append(append(lista, secaoLateral(a.t("sidebar.archived"), len(arq), "")), arq...)
 	}
-	cabecalho := extension.Box.New(extension.BoxProps{Direction: extension.DirectionRow, Gap: 8, PaddingX: 16, Height: 48, Align: extension.AlignCenter},
-		extension.Label.New(extension.LabelProps{Text: a.t("sidebar.title"), Weight: extension.FontSemibold}),
-		extension.Label.New(extension.LabelProps{Text: strconv.Itoa(itens), Size: 12, Color: corApagada}),
-		extension.Box.New(extension.BoxProps{Grow: 1}),
-		a.botaoOcultos(nOcultos),
-	)
-	campos := []extension.Node{extension.Input.New(extension.InputProps{Value: a.filtro, Placeholder: a.t("sidebar.filter"), Leading: "search", Clearable: true, Height: 32, OnChange: onFilter})}
-	// Built from every demand, so a hidden group stays in the menu to show again.
-	if opcoes := opcoesDeGrupo(a.gruposAtuais(), gruposDe(comOcultas)); len(opcoes) > 0 {
-		campos = append(campos, a.menuDeGrupo(opcoes, ativo))
-	}
-	filtro := extension.Box.New(extension.BoxProps{PaddingX: 12, PaddingY: 8, Gap: 8}, campos...)
-	return extension.Box.New(extension.BoxProps{Width: larguraLado},
-		cabecalho, extension.Separator.New(extension.NoProps{}), filtro,
-		extension.Scroll.New(extension.ScrollProps{}, extension.Box.New(extension.BoxProps{PaddingX: 8, PaddingY: 4, Gap: 2}, lista...)),
-	)
+	return conteudoLateral{nos: lista, itens: itens, ocultos: nOcultos, arquivados: len(arq), opcoes: opcoesDeGrupo(a.gruposAtuais(), gruposDe(comOcultas)), ativo: ativo}
 }
 
 // menuDeGrupo is the group picker: each group a row with an eye that hides
@@ -748,13 +780,23 @@ func (a *app) origemDe(c *cartao) string {
 // faixaEspera lists, above the board, every card that waits on a click of
 // yours, one row each with the button that answers it.
 func (a *app) faixaEspera() (extension.Node, bool) {
-	cartoes := a.esperas()
-	if len(cartoes) == 0 {
+	linhas := a.linhasEspera()
+	if len(linhas) == 0 {
 		return extension.Node{}, false
 	}
+	return a.caixaEspera(linhas), true
+}
+
+func (a *app) caixaEspera(linhas []extension.Node) extension.Node {
+	titulo := extension.Label.New(extension.LabelProps{Text: strings.ToUpper(a.t("inbox.title")), Size: 11, Weight: extension.FontSemibold, Color: corAguardando})
+	return extension.Box.New(extension.BoxProps{Gap: 6, PaddingX: 20, PaddingY: 8}, append([]extension.Node{titulo}, linhas...)...)
+}
+
+// linhasEspera is a row for each of the open flow's cards that waits on you.
+func (a *app) linhasEspera() []extension.Node {
 	e := a.esteira()
-	linhas := []extension.Node{extension.Label.New(extension.LabelProps{Text: strings.ToUpper(a.t("inbox.title")), Size: 11, Weight: extension.FontSemibold, Color: corAguardando})}
-	for _, c := range cartoes {
+	var linhas []extension.Node
+	for _, c := range a.esperas() {
 		p := a.espera(c)
 		papel := ""
 		if c.Etapa < len(e.Etapas) {
@@ -771,7 +813,7 @@ func (a *app) faixaEspera() (extension.Node, bool) {
 		// bigger draws it, around the opaque row the button sits on.
 		linhas = append(linhas, extension.Box.New(extension.BoxProps{Padding: 1, Radius: 8, Background: p.cor}, linha).WithKey("espera-"+c.key()))
 	}
-	return extension.Box.New(extension.BoxProps{Gap: 6, PaddingX: 20, PaddingY: 8}, linhas...), true
+	return linhas
 }
 
 // resumo says, in the header, how many cards are running and how many wait
