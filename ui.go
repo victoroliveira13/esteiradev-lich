@@ -649,6 +649,8 @@ func (a *app) situacao(c *cartao, concluida bool) (extension.Node, string) {
 		return extension.HollowDot.New(extension.ColorProps{Color: corApagada}), a.t("card.queued")
 	case c.abrindo:
 		return extension.HollowDot.New(extension.ColorProps{Color: corOcupada}), a.t("card.starting")
+	case c.foraDoAr():
+		return extension.StatusDot.New(extension.ColorProps{Color: corAguardando}), a.t("card.asleep")
 	case !c.viva:
 		return extension.StatusDot.New(extension.ColorProps{Color: corAguardando}), a.t("card.parked")
 	case c.Aguardando:
@@ -725,6 +727,8 @@ func (a *app) espera(c *cartao) *pedido {
 		return &pedido{corAguardando, a.t("inbox.release"), a.t("gate.releaseButton"), extension.VariantDefault, extension.Handler(onRelease + c.key())}
 	case c.Pendente:
 		return nil
+	case c.foraDoAr():
+		return &pedido{corAguardando, a.t("card.asleep"), a.t("card.redo"), extension.VariantOutline, extension.Handler(onRedo + c.key())}
 	case !c.viva:
 		return &pedido{corAguardando, a.t("card.parked"), a.t("card.open"), extension.VariantOutline, extension.Handler(onFocus + c.key())}
 	case c.Aguardando:

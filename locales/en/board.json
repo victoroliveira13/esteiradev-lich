@@ -40,7 +40,9 @@
     "noRole": "The agent {role} has no instructions: edit it in the column header",
     "shelve": "Archive (keeps the worktree)",
     "remove": "Remove from the flow (deletes the worktree)",
-    "subagent": "Waiting on the subagent {label}"
+    "subagent": "Waiting on the subagent {label}",
+    "asleep": "Session not running: open it from lich's sidebar to go on with it",
+    "redo": "New session"
   },
   "contract": "This session handles this stage only: the next ones run in sessions of their own, which the board opens. When this stage is done, write the line {done} to the file {file} at the root of this worktree and stop: do not start the next stage's work, even if I say ok or go on. If you stop to ask me something or cannot finish, do not write {done}: write one line saying why instead. If this stage asks for my review before something is published, write {review} and the draft's file name instead of {done}, and wait. If an earlier stage must fix something first, write {back} and what to fix instead: the card goes back there and returns here when it is fixed. If you published a question on the demand at its source and can only go on with the answer, write {asked} and a summary of the question: the card stays archived until the answer comes and then returns to this stage.",
   "noConfig": "Could not read {path}: {error}",

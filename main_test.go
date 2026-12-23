@@ -943,3 +943,22 @@ func TestUmaTelaGuardaASprintDeCadaProjeto(t *testing.T) {
 		t.Fatalf("log mudou para %q", a.grupoEscolhido())
 	}
 }
+
+// A stage whose session lich no longer lists may be asleep in lich's sidebar:
+// opening the card does not start a second session of it, which would begin
+// from nothing. The card offers a new one instead.
+func TestSessaoForaDoArNaoAbreOutra(t *testing.T) {
+	cat, err := i18n.OpenDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &app{cat: cat, lang: i18n.FromEnv(), cfg: config{Esteiras: []esteira{{Projeto: "p", Etapas: []etapa{{Papel: "Planejador"}}}}}}
+	c := &cartao{Projeto: "p", ID: "LOG-1", Sessoes: map[int]string{0: "dormindo"}}
+	a.focar(context.Background(), c)
+	if c.abrindo {
+		t.Fatal("abriu outra sessão")
+	}
+	if p := a.espera(c); p == nil || p.acao != extension.Handler(onRedo+c.key()) {
+		t.Fatalf("pedido: %+v", p)
+	}
+}

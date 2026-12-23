@@ -40,7 +40,9 @@
     "noRole": "O agente {role} não tem instruções: edite no cabeçalho da coluna",
     "shelve": "Arquivar (mantém a worktree)",
     "remove": "Tirar da esteira (apaga a worktree)",
-    "subagent": "Esperando o subagente {label}"
+    "subagent": "Esperando o subagente {label}",
+    "asleep": "Sessão fora do ar: abra pela lateral do lich para continuar a conversa",
+    "redo": "Nova sessão"
   },
   "contract": "Esta sessão cuida só desta etapa: as próximas rodam em sessões próprias, que a Esteira abre. Quando esta etapa terminar, grave a linha {done} no arquivo {file} na raiz desta worktree e pare: não comece o trabalho da etapa seguinte, mesmo que eu diga ok ou segue. Se parar para me perguntar algo ou não conseguir terminar, não grave {done}: grave uma linha dizendo o motivo. Se esta etapa pede a minha revisão antes de publicar algo, grave {review} e o nome do arquivo do rascunho em vez de {done}, e espere. Se uma etapa anterior precisar ajustar algo antes, grave {back} e o que ajustar: o card volta para lá e retorna para cá depois do ajuste. Se publicou uma pergunta no card da demanda e só dá para seguir com a resposta, grave {asked} e o resumo da pergunta: o card fica arquivado até a resposta chegar e volta para esta etapa.",
   "noConfig": "Não consegui ler {path}: {error}",

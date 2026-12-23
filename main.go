@@ -31,6 +31,7 @@ const (
 	onReorder                              = "reorder:"
 	onRelease                              = "release:"
 	onFocus                                = "focus:"
+	onRedo                                 = "redo:"
 	onArchive                              = "archive:"
 	onShelve                               = "shelve:"
 	onUnshelve                             = "unshelve:"
@@ -458,6 +459,12 @@ func (a *app) onEvent(ctx context.Context, e extension.EventData) {
 		}
 	case strings.HasPrefix(h, onReorder):
 		reordenar(a.cartoes, e.Order)
+	case strings.HasPrefix(h, onRedo):
+		if c := a.cartao(strings.TrimPrefix(h, onRedo)); c != nil {
+			if e := a.esteiraDe(c.Projeto); !c.viva && e != nil && c.Etapa < len(e.Etapas) {
+				a.despachar(ctx, c, e)
+			}
+		}
 	case strings.HasPrefix(h, onFocus):
 		if c := a.cartao(strings.TrimPrefix(h, onFocus)); c != nil {
 			a.focar(ctx, c)
@@ -993,6 +1000,13 @@ func (a *app) despachar(ctx context.Context, c *cartao, e *esteira) {
 	}()
 }
 
+// foraDoAr is a stage whose session lich no longer lists. It may be asleep in
+// lich's sidebar, which the extension API cannot see or wake, so a new one
+// opens only when asked: it would start the stage from nothing.
+func (c *cartao) foraDoAr() bool {
+	return !c.viva && c.Sessoes[c.Etapa] != ""
+}
+
 func (a *app) nomeDaSessao(c *cartao) string {
 	if e := a.esteiraDe(c.Projeto); e != nil && c.Etapa < len(e.Etapas) {
 		return c.ID + " · " + e.Etapas[c.Etapa].Papel
@@ -1014,6 +1028,9 @@ func (a *app) nomear(ctx context.Context, c *cartao) {
 // focar brings the card's session up. A closed session cannot come back with
 // its conversation, so the card's stage starts over in a new one.
 func (a *app) focar(ctx context.Context, c *cartao) {
+	if c.foraDoAr() {
+		return
+	}
 	if e := a.esteiraDe(c.Projeto); !c.viva && e != nil && c.Etapa < len(e.Etapas) {
 		a.despachar(ctx, c, e)
 	}
