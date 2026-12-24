@@ -132,7 +132,7 @@
   "inbox": {
     "title": "Waiting on you",
     "review": "Draft ready to review",
-    "release": "Ready to deliver"
+    "release": "Ready for {role}: release it to start"
   },
   "summary": {
     "running": {

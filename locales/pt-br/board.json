@@ -132,7 +132,7 @@
   "inbox": {
     "title": "Esperam você",
     "review": "Rascunho pronto para revisar",
-    "release": "Pronto para entregar"
+    "release": "Pronto para o {role}: libere para começar"
   },
   "summary": {
     "running": {

@@ -962,3 +962,24 @@ func TestSessaoForaDoArNaoAbreOutra(t *testing.T) {
 		t.Fatalf("pedido: %+v", p)
 	}
 }
+
+// A card waiting to enter a stage you release asks for it naming that stage,
+// and only once the stage has room: before that it is just in line.
+func TestLiberarSoComVagaENomeiaAEtapa(t *testing.T) {
+	cat, err := i18n.OpenDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	etapas := []etapa{{Papel: "Dev"}, {Papel: "QA", Liberar: true, Limite: 1}, {Papel: "Entregador"}}
+	a := &app{cat: cat, lang: i18n.FromEnv(), cfg: config{Esteiras: []esteira{{Projeto: "p", Etapas: etapas}}}}
+	volta := &cartao{Projeto: "p", ID: "LOG-2", Etapa: 1, Pendente: true}
+	rodando := &cartao{Projeto: "p", ID: "LOG-1", Etapa: 1}
+	a.cartoes = []*cartao{rodando, volta}
+	if p := a.espera(volta); p != nil {
+		t.Fatalf("QA ocupado e pediu: %+v", p)
+	}
+	a.cartoes = []*cartao{volta}
+	if p := a.espera(volta); p == nil || !strings.Contains(p.texto, "QA") {
+		t.Fatalf("pedido: %+v", p)
+	}
+}

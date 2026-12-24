@@ -724,7 +724,11 @@ func (a *app) espera(c *cartao) *pedido {
 	case c.Revisao != "":
 		return &pedido{corAguardando, a.t("inbox.review"), a.t("review.open"), extension.VariantDefault, extension.Handler(onReviewOpen + c.key())}
 	case a.precisaLiberar(c):
-		return &pedido{corAguardando, a.t("inbox.release"), a.t("gate.releaseButton"), extension.VariantDefault, extension.Handler(onRelease + c.key())}
+		e := a.esteiraDe(c.Projeto)
+		if !temVaga(a.cartoes, e, c.Etapa) {
+			return nil
+		}
+		return &pedido{corAguardando, a.t("inbox.release", i18n.Args{"role": e.Etapas[c.Etapa].Papel}), a.t("gate.releaseButton"), extension.VariantDefault, extension.Handler(onRelease + c.key())}
 	case c.Pendente:
 		return nil
 	case c.foraDoAr():
